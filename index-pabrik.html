@@ -173,6 +173,30 @@ img{
   margin-top:8px;
 }
 .setting-row input{flex:1;margin-bottom:0}
+.master-produk-row{
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  padding:10px 0;
+  border-bottom:1px solid #e2e8f0;
+}
+.master-produk-fields{
+  display:grid;
+  grid-template-columns:1fr 110px;
+  gap:7px;
+}
+.master-produk-fields input{min-width:0;margin:0}
+.master-produk-actions{
+  display:flex;
+  gap:7px;
+}
+.master-produk-actions button{
+  flex:1;
+  margin:0;
+  padding:9px;
+  font-size:13px;
+}
+.master-produk-actions .hapus-master{background:#dc2626}
 .setting-row button{
   width:45px;
   margin-top:8px;
@@ -235,13 +259,17 @@ padding:8px 0;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);border-bot
       <h2>Input Jajan Pabrik</h2>
 
       <details style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px;margin:10px 0 14px">
-        <summary style="font-weight:800;color:#1e3a8a;cursor:pointer">⚙️ Master Produk Jajanan Pabrik</summary>
+        <summary style="font-weight:800;color:#1e3a8a;cursor:pointer">⚙️ Master Produk Mas Fahmi</summary>
         <div class="info">Master ini tersimpan terpisah di Firebase: items_pabrik. Tidak mengubah master jajanan lama.</div>
         <label>Nama Produk</label>
         <input type="text" id="namaMasterPabrik" placeholder="Contoh: Nabati Wafer  wa...">
         <label>Harga Jual (Rp)</label>
         <input type="number" id="hargaMasterPabrik" min="0" placeholder="Contoh: 2000">
-        <button type="button" class="green" onclick="tambahMasterPabrik()">＋ Tambahkan ke Master Pabrik</button>
+        <button type="button" class="green" onclick="tambahMasterPabrik()">＋ Tambahkan Produk</button>
+        <hr>
+        <label>Daftar Master Produk</label>
+        <div class="info">Produk yang sudah tersimpan bisa diubah nama dan harganya, atau dihapus dari master.</div>
+        <div id="daftarMasterPabrik"><div class="info">Memuat master produk...</div></div>
       </details>
 
       <label>Foto</label>
@@ -498,6 +526,108 @@ function tambahMasterPabrik(){
     .catch(err=>alert("Gagal menambahkan produk: "+err.message));
 }
 
+function renderMasterPabrik(){
+  const box=document.getElementById("daftarMasterPabrik");
+  if(!box) return;
+
+  const daftar=Object.values(masterItemMap || {})
+    .sort((a,b)=>a.urutan-b.urutan);
+
+  box.innerHTML="";
+  if(daftar.length===0){
+    box.innerHTML='<div class="info">Belum ada produk di master.</div>';
+    return;
+  }
+
+  daftar.forEach(item=>{
+    const row=document.createElement("div");
+    row.className="master-produk-row";
+
+    const fields=document.createElement("div");
+    fields.className="master-produk-fields";
+
+    const nama=document.createElement("input");
+    nama.type="text";
+    nama.value=item.nama;
+    nama.id="editNamaMaster_"+item.key;
+    nama.placeholder="Nama produk";
+
+    const harga=document.createElement("input");
+    harga.type="number";
+    harga.min="0";
+    harga.value=item.harga || 0;
+    harga.id="editHargaMaster_"+item.key;
+    harga.placeholder="Harga";
+
+    fields.appendChild(nama);
+    fields.appendChild(harga);
+
+    const actions=document.createElement("div");
+    actions.className="master-produk-actions";
+
+    const simpan=document.createElement("button");
+    simpan.type="button";
+    simpan.className="green";
+    simpan.textContent="Simpan Perubahan";
+    simpan.addEventListener("click",()=>simpanEditMasterPabrik(item.key));
+
+    const hapus=document.createElement("button");
+    hapus.type="button";
+    hapus.className="hapus-master";
+    hapus.textContent="Hapus";
+    hapus.addEventListener("click",()=>hapusMasterPabrik(item.key,item.nama));
+
+    actions.appendChild(simpan);
+    actions.appendChild(hapus);
+    row.appendChild(fields);
+    row.appendChild(actions);
+    box.appendChild(row);
+  });
+}
+
+function simpanEditMasterPabrik(key){
+  const namaEl=document.getElementById("editNamaMaster_"+key);
+  const hargaEl=document.getElementById("editHargaMaster_"+key);
+  if(!namaEl || !hargaEl) return;
+
+  const nama=namaEl.value.trim();
+  const harga=Number(hargaEl.value || 0);
+  if(!nama){
+    alert("Nama produk tidak boleh kosong.");
+    return;
+  }
+  if(!Number.isFinite(harga) || harga<0){
+    alert("Harga produk tidak valid.");
+    return;
+  }
+
+  const duplikat=Object.values(masterItemMap || {}).some(item=>
+    item.key!==key && normalNama(item.nama)===normalNama(nama)
+  );
+  if(duplikat){
+    alert("Nama produk tersebut sudah digunakan produk lain.");
+    return;
+  }
+
+  db.ref("items_pabrik/"+key).update({nama:nama,harga:harga})
+    .then(()=>{
+      alert("Master produk berhasil diperbarui.");
+      loadItems();
+    })
+    .catch(err=>alert("Gagal memperbarui produk: "+err.message));
+}
+
+function hapusMasterPabrik(key,nama){
+  if(!confirm('Hapus "'+nama+'" dari master produk? Data laporan yang sudah tersimpan tidak ikut dihapus.')) return;
+
+  db.ref("items_pabrik/"+key).remove()
+    .then(()=>{
+      alert("Produk berhasil dihapus dari master.");
+      loadItems();
+    })
+    .catch(err=>alert("Gagal menghapus produk: "+err.message));
+}
+
 function loadItems(){
   let container=document.getElementById("dynamicItems");
   container.innerHTML="Loading item Firebase...";
@@ -512,7 +642,13 @@ function loadItems(){
       let urutan = (typeof data === "object" && data !== null) ? Number(data.urutan || 9999) : 9999;
       let kelompok = getKelompokItemMaster(data, nama);
 
-      masterItemMap[normalNama(nama)] = {key:c.key, nama:nama, urutan:urutan, kelompok:kelompok};
+      masterItemMap[normalNama(nama)] = {
+        key:c.key,
+        nama:nama,
+        harga:(typeof data === "object" && data !== null) ? Number(data.harga || 0) : 0,
+        urutan:urutan,
+        kelompok:kelompok
+      };
 
       // Bagian lama hanya untuk Cilok/Tahu/Batagor/dll.
       // Item khusus seperti Mie Ayam, Bakso, Terang Bulan, Es, Snack tidak ditampilkan di sini.
@@ -524,6 +660,7 @@ function loadItems(){
     });
 
     dataItems.sort((a,b)=>a.urutan-b.urutan);
+    renderMasterPabrik();
     container.innerHTML="";
 
     dataItems.forEach(item=>{
