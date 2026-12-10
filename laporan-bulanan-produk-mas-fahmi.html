@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Laporan Bulanan Produk Mas Fahmi</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:18px;background:#f1f5f9;color:#172554;font-family:Arial,Helvetica,sans-serif}.wrap{max-width:1500px;margin:auto}.top{background:#1e3a8a;color:#fff;padding:20px;border-radius:16px;margin-bottom:16px}.top h1{font-size:22px;margin:0 0 7px}.top p{margin:0;color:#dbeafe;font-size:13px}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#fff;padding:14px;border-radius:12px;margin-bottom:16px;box-shadow:0 2px 8px #0f172a0d}.controls label{font-size:13px;font-weight:bold}.controls select,.controls button{padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:14px}.controls button{background:#1d4ed8;color:white;border:0;font-weight:bold;cursor:pointer}.status{font-size:13px;color:#64748b;margin:10px 2px}.section{background:#fff;border-radius:14px;padding:14px;margin:16px 0;box-shadow:0 2px 8px #0f172a0d}.section h2{font-size:19px;margin:0 0 12px;color:#1e3a8a}.section h3{font-size:15px;margin:0 0 10px;color:#334155}.maqshof-title{font-size:21px;color:#1e3a8a;margin:20px 2px 10px;padding-bottom:8px;border-bottom:2px solid #bfdbfe}.maqshof-block{background:#eaf1ff;padding:10px;border-radius:14px;margin:16px 0}.maqshof-block .section{margin:10px 0}.table-scroll{overflow:auto;border:1px solid #e2e8f0;border-radius:9px}table{border-collapse:collapse;min-width:100%;white-space:nowrap;font-size:12px}th,td{border:1px solid #e2e8f0;padding:8px 9px;text-align:center}thead th{background:#dbeafe;color:#1e3a8a;position:sticky;top:0;z-index:1}th:first-child,td:first-child{position:sticky;left:0;background:#f8fafc;text-align:left;z-index:2;min-width:155px;font-weight:bold}thead th:first-child{z-index:3;background:#bfdbfe}.total-row td{background:#eff6ff;font-weight:bold}.total-row td:first-child{background:#dbeafe}.empty{padding:16px;text-align:center;color:#64748b;background:#f8fafc;border-radius:8px}.foot{font-size:12px;color:#64748b;margin:14px 2px}.error{color:#b91c1c;background:#fee2e2;padding:12px;border-radius:8px}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#f1f5f9;color:#172554;font-family:Arial,Helvetica,sans-serif}.wrap{max-width:1500px;margin:auto}.top{background:#1e3a8a;color:#fff;padding:20px;border-radius:16px;margin-bottom:16px}.top h1{font-size:22px;margin:0 0 7px}.top p{margin:0;color:#dbeafe;font-size:13px}.tabbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.tab-btn{padding:11px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#1e3a8a;font-weight:bold;cursor:pointer}.tab-btn.active{background:#1d4ed8;color:#fff;border-color:#1d4ed8}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#fff;padding:14px;border-radius:12px;margin-bottom:16px;box-shadow:0 2px 8px #0f172a0d}.controls label{font-size:13px;font-weight:bold}.controls select,.controls button{padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:14px}.controls button{background:#1d4ed8;color:white;border:0;font-weight:bold;cursor:pointer}.status{font-size:13px;color:#64748b;margin:10px 2px}.section{background:#fff;border-radius:14px;padding:14px;margin:16px 0;box-shadow:0 2px 8px #0f172a0d}.section h2{font-size:19px;margin:0 0 12px;color:#1e3a8a}.section h3{font-size:15px;margin:0 0 10px;color:#334155}.maqshof-title{font-size:21px;color:#1e3a8a;margin:20px 2px 10px;padding-bottom:8px;border-bottom:2px solid #bfdbfe}.maqshof-block{background:#eaf1ff;padding:10px;border-radius:14px;margin:16px 0}.maqshof-block .section{margin:10px 0}.table-scroll{overflow:auto;border:1px solid #e2e8f0;border-radius:9px}table{border-collapse:collapse;min-width:100%;white-space:nowrap;font-size:12px}th,td{border:1px solid #e2e8f0;padding:8px 9px;text-align:center}thead th{background:#dbeafe;color:#1e3a8a;position:sticky;top:0;z-index:1}th:first-child,td:first-child{position:sticky;left:0;background:#f8fafc;text-align:left;z-index:2;min-width:155px;font-weight:bold}thead th:first-child{z-index:3;background:#bfdbfe}.total-row td{background:#eff6ff;font-weight:bold}.total-row td:first-child{background:#dbeafe}.empty{padding:16px;text-align:center;color:#64748b;background:#f8fafc;border-radius:8px}.foot{font-size:12px;color:#64748b;margin:14px 2px}.error{color:#b91c1c;background:#fee2e2;padding:12px;border-radius:8px}
 @media(max-width:600px){body{padding:10px}.top h1{font-size:19px}.section{padding:10px}.controls{gap:8px}}
 </style>
 </head>
@@ -15,6 +15,7 @@
     <h1>Laporan Bulanan Produk Mas Fahmi</h1>
     <p>Rekap jumlah produk masuk dan sisa/retur per tanggal untuk Maqshof Ikhwan dan Maqshof Akhwat.</p>
   </header>
+  <nav class="tabbar"><button type="button" class="tab-btn active" id="tabBtnLaporan" onclick="pilihTab('laporan')">Laporan Bulanan</button><button type="button" class="tab-btn" id="tabBtnTagihan" onclick="pilihTab('tagihan')">Total Tagihan</button></nav>
   <div class="controls">
     <label for="pilihBulan">Bulan</label><select id="pilihBulan"></select>
     <label for="pilihTahun">Tahun</label><select id="pilihTahun"></select>
@@ -22,7 +23,8 @@
     <button id="btnGambar" type="button">📷 Jadikan Gambar & Kirim WA</button>
   </div>
   <div id="status" class="status">Menghubungkan ke Firebase...</div>
-  <main id="hasil"></main>
+  <main id="panelLaporan"><div id="hasil"></div></main>
+  <main id="panelTagihan" style="display:none"><div id="hasilTagihan"></div></main>
   <div class="foot">Sumber data: Firebase Realtime Database (jajan_pabrik dan items_pabrik). Tabel Masuk dan Sisa/Retur ditampilkan terpisah.</div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -40,6 +42,15 @@ const NAMA_BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Ag
 const elBulan = document.getElementById('pilihBulan');
 const elTahun = document.getElementById('pilihTahun');
 const elHasil = document.getElementById('hasil');
+const elTagihan = document.getElementById('hasilTagihan');
+let dataTagihanBulanIni = null;
+function pilihTab(tab){
+  const laporan = tab === 'laporan';
+  document.getElementById('panelLaporan').style.display = laporan ? 'block' : 'none';
+  document.getElementById('panelTagihan').style.display = laporan ? 'none' : 'block';
+  document.getElementById('tabBtnLaporan').classList.toggle('active',laporan);
+  document.getElementById('tabBtnTagihan').classList.toggle('active',!laporan);
+}
 const elStatus = document.getElementById('status');
 
 function normal(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g,' '); }
@@ -102,6 +113,39 @@ function buatTabelTotal(daftarItem, rekapMasuk, rekapRetur, jumlahHari){
   }).join('');
   return `<section class="section"><h3>Tabel Total (Masuk - Sisa / Retur)</h3><div class="table-scroll"><table><thead><tr><th>Nama Produk</th><th>Total Masuk</th><th>Total Sisa / Retur</th><th>Total Bersih / Terjual</th></tr></thead><tbody>${baris || `<tr><td colspan="4" class="empty">Belum ada data total pada bulan ini.</td></tr>`}</tbody></table></div></section>`;
 }
+
+function rupiah(n){return 'Rp ' + angka(n).toLocaleString('id-ID');}
+function buatRingkasanTagihan(judul, data, hargaMap){
+  let rows = [];
+  let subtotal = 0;
+  const nama = Object.keys(data).sort((a,b)=>a.localeCompare(b,'id'));
+  nama.forEach(key=>{
+    const x = data[key];
+    const terjual = x.masuk - x.retur;
+    const harga = angka(x.harga || hargaMap[key] || 0);
+    const total = terjual * harga;
+    subtotal += total;
+    rows.push(`<tr><td>${escapeHtml(x.nama)}</td><td>${x.masuk || '-'}</td><td>${x.retur || '-'}</td><td><b>${terjual}</b></td><td>${rupiah(harga)}</td><td><b>${rupiah(total)}</b></td></tr>`);
+  });
+  return `<section class="section"><h3>${judul}</h3><div class="table-scroll"><table><thead><tr><th>Nama Produk</th><th>Total Masuk</th><th>Sisa / Retur</th><th>Terjual</th><th>Harga Satuan</th><th>Total Tagihan</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="6" class="empty">Belum ada data tagihan.</td></tr>'}<tr class="total-row"><td colspan="5" style="text-align:right">TOTAL TAGIHAN ${judul.toUpperCase()}</td><td>${rupiah(subtotal)}</td></tr></tbody></table></div></section>`;
+}
+function renderTagihan(rekapTagihan, hargaMap, bulan, tahun){
+  let grand = 0;
+  let html = `<section class="section"><h2>Total Tagihan Produk Mas Fahmi</h2><p style="color:#64748b;margin-top:-4px">${NAMA_BULAN[bulan-1]} ${tahun} · Terjual = Masuk - Sisa/Retur</p></section>`;
+  ['ikhwan','akhwat'].forEach(tempat=>{
+    const data = rekapTagihan[tempat];
+    let subtotal = 0;
+    Object.keys(data).forEach(key=>{
+      const x=data[key], harga=angka(x.harga || hargaMap[key] || 0);
+      subtotal += (x.masuk-x.retur)*harga;
+    });
+    grand += subtotal;
+    html += buatRingkasanTagihan(tempat==='ikhwan'?'Maqshof Ikhwan':'Maqshof Akhwat',data,hargaMap);
+  });
+  html += `<section class="section" style="background:#dbeafe"><h3 style="font-size:18px">TOTAL TAGIHAN KESELURUHAN</h3><div style="font-size:27px;font-weight:bold;color:#1e3a8a">${rupiah(grand)}</div></section>`;
+  elTagihan.innerHTML = html;
+}
+
 function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 async function muatLaporan(){
@@ -116,6 +160,12 @@ async function muatLaporan(){
       db.ref('jajan_pabrik').once('value')
     ]);
     const namaMaster = [];
+    const hargaMap = {};
+    if(snapMaster.exists()) snapMaster.forEach(c=>{
+      const d=c.val() || {};
+      const nama=typeof d==='string'?d:(d.nama||d.barang||d.name||'');
+      if(nama) hargaMap[normal(nama)] = angka(d.harga);
+    });
     if(snapMaster.exists()) snapMaster.forEach(c=>{
       const d = c.val();
       const nama = typeof d === 'string' ? d : (d && (d.nama || d.barang || d.name));
@@ -126,6 +176,7 @@ async function muatLaporan(){
       akhwat:{masuk:{},retur:{}}
     };
     const itemAktif = {ikhwan:new Set(),akhwat:new Set()};
+    const rekapTagihan = {ikhwan:{},akhwat:{}};
     let jumlahBaris = 0;
     if(snapTransaksi.exists()) snapTransaksi.forEach(c=>{
       const d = c.val() || {};
@@ -142,6 +193,10 @@ async function muatLaporan(){
         const retur = jumlahItem(d,item,'retur');
         if(masuk<=0 && retur<=0) return;
         const key = normal(nama);
+        if(!rekapTagihan[tempat][key]) rekapTagihan[tempat][key] = {nama,masuk:0,retur:0,harga:angka(item.harga)||hargaMap[key]||0};
+        rekapTagihan[tempat][key].masuk += masuk;
+        rekapTagihan[tempat][key].retur += retur;
+        if(angka(item.harga)>0) rekapTagihan[tempat][key].harga=angka(item.harga);
         ['masuk','retur'].forEach(jenis=>{
           const qty = jenis === 'masuk' ? masuk : retur;
           if(qty<=0) return;
@@ -170,6 +225,7 @@ async function muatLaporan(){
       </div>`;
     };
     elHasil.innerHTML = renderMaqshof('Maqshof Ikhwan','ikhwan') + renderMaqshof('Maqshof Akhwat','akhwat');
+    renderTagihan(rekapTagihan,hargaMap,bulan,tahun);
     elStatus.textContent = `Data ${NAMA_BULAN[bulan-1]} ${tahun} berhasil dimuat. ${jumlahBaris} baris data produk ditemukan.`;
   }catch(err){
     console.error(err);
@@ -179,12 +235,15 @@ async function muatLaporan(){
 
 async function jadikanGambarDanKirim(){
   if(!window.html2canvas){ alert('Fitur gambar belum termuat. Periksa koneksi internet lalu coba lagi.'); return; }
-  if(!elHasil.children.length){ alert('Muat laporan terlebih dahulu.'); return; }
+  const activePanel = document.getElementById('panelTagihan').style.display !== 'none' ? document.getElementById('panelTagihan') : document.getElementById('panelLaporan');
+  if(!activePanel.children.length){ alert('Muat laporan terlebih dahulu.'); return; }
   const bulan = Number(elBulan.value), tahun = Number(elTahun.value);
   const area = document.createElement('div');
   area.style.cssText = 'position:fixed;left:-100000px;top:0;width:max-content;min-width:1100px;padding:24px;background:#f1f5f9;color:#172554;font-family:Arial,sans-serif;z-index:-1';
-  area.innerHTML = `<div style="background:#1e3a8a;color:white;padding:22px;border-radius:14px;margin-bottom:16px"><div style="font-size:25px;font-weight:bold">Laporan Bulanan Produk Mas Fahmi</div><div style="margin-top:7px">${NAMA_BULAN[bulan-1]} ${tahun}</div></div>`;
-  const clone = elHasil.cloneNode(true);
+  const judulGambar = activePanel.id === 'panelTagihan' ? 'Total Tagihan Produk Mas Fahmi' : 'Laporan Bulanan Produk Mas Fahmi';
+  area.innerHTML = `<div style="background:#1e3a8a;color:white;padding:22px;border-radius:14px;margin-bottom:16px"><div style="font-size:25px;font-weight:bold">${judulGambar}</div><div style="margin-top:7px">${NAMA_BULAN[bulan-1]} ${tahun}</div></div>`;
+  const clone = activePanel.cloneNode(true);
+  clone.style.display = 'block';
   clone.style.width = 'max-content';
   clone.querySelectorAll('.table-scroll').forEach(x=>{x.style.overflow='visible';x.style.width='max-content';});
   clone.querySelectorAll('table').forEach(x=>{x.style.width='max-content';x.style.minWidth='0';});
