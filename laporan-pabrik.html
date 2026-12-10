@@ -587,22 +587,21 @@ arr.reverse();
 arr.forEach(d=>{
 
 const vendorMap={
-'Vendor Cilok':['cilok','maklor','cimol','tahu batagor','dimsum','piscok'],
-'Vendor Es':['es teh','es jeruk','es blewah','es coklat','jus alpukat','es sari kedelai'],
+'Es atau Jus':['es teh','es jeruk','es blewah','es coklat','es cao','jus','jeruk','blewah','kedelai'],
 'Vendor Terang Bulan':['terang bulan'],
 'Vendor Mie Ayam':['mie ayam'],
 'Vendor Bakso':['bakso'],
-'Vendor Es':['aneka snack','jajanan 3000']
+'Es atau Jus - Snack':['aneka snack','jajanan 3000']
 };
 let grup={};
 (d.items||[]).forEach(i=>{
  let nama=String(i.barang||'').toLowerCase();
- let kategori=String(i.kategori||'').toLowerCase();
- let vendor='Vendor Cilok';
+ let kategori=String(i.kelompokLaporan||i.kategori||'').toLowerCase();
+ let vendor='Es atau Jus';
 
- const isEsName=nama.includes('es ')||nama.startsWith('jus ')||nama.includes('jeruk')||nama.includes('blewah')||nama.includes('coklat')||nama.includes('kedelai');
- if(kategori.includes('es') && isEsName){
-   vendor='Vendor Es';
+ const isEsName=nama.startsWith('es ')||nama.startsWith('jus ')||nama.includes('jeruk')||nama.includes('blewah')||nama.includes('kedelai');
+ if(kategori.includes('es')||kategori.includes('jus')||kategori.includes('minuman')||isEsName){
+   vendor='Es atau Jus';
  }else if(kategori.includes('mie ayam')){
    vendor='Vendor Mie Ayam';
  }else if(kategori.includes('bakso')){
@@ -610,7 +609,7 @@ let grup={};
  }else if(kategori.includes('terang bulan')){
    vendor='Vendor Terang Bulan';
  }else if(kategori.includes('es') || kategori.includes('jajanan 3000')){
-   vendor='Vendor Es';
+   vendor='Es atau Jus';
  }else{
    for(const [v,list] of Object.entries(vendorMap)){
      if(list.some(x=>nama.includes(x))){vendor=v;break;}
@@ -682,7 +681,7 @@ function angka(v){
   return Number(v || 0);
 }
 
-function tambahKeGrup(grup, d, hargaMap){
+function tambahKeGrup(grup, d, hargaMap, includeKhusus=false){
   let dateObj = ambilTanggalLaporan(d);
   if(!dateObj) return;
 
@@ -690,59 +689,69 @@ function tambahKeGrup(grup, d, hargaMap){
   let label = formatTanggalHari(dateObj);
 
   if(!grup[key]){
-    grup[key]={label, tanggalObj:dateObj, masukIkhwan:0, masukAkhwat:0, sisaIkhwan:0, sisaAkhwat:0, totalUang:0};
+    grup[key]={
+      label,
+      tanggalObj:dateObj,
+      masukIkhwan:0,
+      masukAkhwat:0,
+      sisaIkhwan:0,
+      sisaAkhwat:0,
+      totalUang:0,
+      _nilaiPerItem:{}
+    };
   }
 
-  let jenis = (d.jenis || "").toLowerCase();
-  let tempat = (d.tempat || "").toLowerCase();
+  let jenis = normalText(d.jenis);
+  let tempat = normalText(d.tempat);
+  let isIkhwan = tempat.includes("ikhwan");
+  let isAkhwat = tempat.includes("akhwat") || tempat.includes("akhawat");
 
   (d.items || []).forEach(i=>{
-    // Item khusus punya rincian bulanan sendiri, supaya tidak tercampur dengan rekap Cilok/Tahu/Batagor lama.
-    if(isItemKhusus(i)) return;
+    if(!includeKhusus && isItemKhusus(i)) return;
 
-    let nama = (i.barang || "").toLowerCase().trim();
-    let harga = hargaMap[nama] || 0;
+    let namaAsli = String(i.barang || "").trim();
+    let nama = normalText(namaAsli);
+    if(!nama) return;
 
-    // Format baru: dalam 1 item ada masuk dan retur/sisa
+    let harga = ambilHargaItem(i, hargaMap);
+    if(!grup[key]._nilaiPerItem[nama]){
+      grup[key]._nilaiPerItem[nama]={masuk:0,sisa:0,harga};
+    }
+    let nilai = grup[key]._nilaiPerItem[nama];
+    if(harga) nilai.harga=harga;
+
     if(i.masuk !== undefined || i.retur !== undefined){
       let masuk = angka(i.masuk);
       let retur = angka(i.retur);
 
-      if(tempat.includes("ikhwan")){
+      if(isIkhwan){
         grup[key].masukIkhwan += masuk;
         grup[key].sisaIkhwan += retur;
-      }else if(tempat.includes("akhwat") || tempat.includes("akhawat")){
-        grup[key].masukAkhwat += masuk;
-        grup[key].sisaAkhwat += retur;
-      }else{
+      }else if(isAkhwat){
         grup[key].masukAkhwat += masuk;
         grup[key].sisaAkhwat += retur;
       }
-
-      grup[key].totalUang += Math.max(masuk - retur, 0) * harga;
+      nilai.masuk += masuk;
+      nilai.sisa += retur;
       return;
     }
 
-    // Format lama: jenis transaksi Masuk / Sisa, item hanya jumlah
     let jumlah = angka(i.jumlah);
-
-    if(jenis.includes("masuk") && tempat.includes("ikhwan")){
-      grup[key].masukIkhwan += jumlah;
-      grup[key].totalUang += jumlah * harga;
-    }
-    if(jenis.includes("masuk") && (tempat.includes("akhwat") || tempat.includes("akhawat"))){
-      grup[key].masukAkhwat += jumlah;
-      grup[key].totalUang += jumlah * harga;
-    }
-    if((jenis.includes("sisa") || jenis.includes("retur")) && tempat.includes("ikhwan")){
-      grup[key].sisaIkhwan += jumlah;
-    }
-    if((jenis.includes("sisa") || jenis.includes("retur")) && (tempat.includes("akhwat") || tempat.includes("akhawat"))){
-      grup[key].sisaAkhwat += jumlah;
+    if(jenis.includes("masuk")){
+      if(isIkhwan) grup[key].masukIkhwan += jumlah;
+      else if(isAkhwat) grup[key].masukAkhwat += jumlah;
+      nilai.masuk += jumlah;
+    }else if(jenis.includes("sisa") || jenis.includes("retur")){
+      if(isIkhwan) grup[key].sisaIkhwan += jumlah;
+      else if(isAkhwat) grup[key].sisaAkhwat += jumlah;
+      nilai.sisa += jumlah;
     }
   });
-}
 
+  grup[key].totalUang = Object.values(grup[key]._nilaiPerItem).reduce((sum,item)=>{
+    return sum + Math.max(item.masuk-item.sisa,0)*Number(item.harga||0);
+  },0);
+}
 function hitungTerjual(g){
   return Math.max((g.masukIkhwan + g.masukAkhwat) - (g.sisaIkhwan + g.sisaAkhwat), 0);
 }
@@ -756,6 +765,7 @@ const NAMA_ITEM_KHUSUS = [
   "bakso",
   "terang bulan",
   "es teh",
+  "es cao",
   "es jeruk",
   "es blewah",
   "es coklat",
@@ -780,29 +790,47 @@ function normalText(v){
 }
 
 function isItemKhusus(i){
-  let nama = normalText(i.barang);
-  let kategori = normalText(i.kategori);
+  let nama = normalText(i && i.barang);
+  let kategori = normalText(i && (i.kelompokLaporan || i.kategori || i.vendor));
+  if(
+    kategori.includes("mie ayam") ||
+    kategori.includes("bakso") ||
+    kategori.includes("terang bulan") ||
+    kategori.includes("es") ||
+    kategori.includes("jus") ||
+    kategori.includes("minuman") ||
+    kategori.includes("jajanan 3000") ||
+    kategori.includes("snack")
+  ) return true;
 
-  if(kategori && KATEGORI_ITEM_KHUSUS.some(k => kategori.includes(k))) return true;
+  if(nama.startsWith("es ") || nama.startsWith("jus ")) return true;
   return NAMA_ITEM_KHUSUS.some(n => nama === n || nama.includes(n));
 }
-
 function ambilHargaItem(i, hargaMap){
   let nama = normalText(i.barang);
   return Number(i.harga || hargaMap[nama] || 0);
 }
 
 function kategoriLaporanKhusus(i){
-  let nama = normalText(i.barang);
-  let kategori = normalText(i.kategori);
+  let nama = normalText(i && i.barang);
+  let kategori = normalText(i && (i.kelompokLaporan || i.kategori || i.vendor));
 
   if(kategori.includes("mie ayam") || nama.includes("mie ayam")) return "Mie Ayam";
   if(kategori.includes("bakso") || kategori.includes("terang bulan") || nama.includes("bakso") || nama.includes("terang bulan")) return "Bakso & Terang Bulan";
-  if(kategori.includes("es") || kategori.includes("es") || kategori.includes("jajanan 3000") || nama.startsWith("es ") || nama.includes("jus ") || nama.includes("aneka snack") || nama.includes("jajanan 3000")) return "Es, Snack & Jajanan 3000";
+  if(
+    kategori.includes("es") ||
+    kategori.includes("jus") ||
+    kategori.includes("minuman") ||
+    kategori.includes("jajanan 3000") ||
+    kategori.includes("snack") ||
+    nama.startsWith("es ") ||
+    nama.startsWith("jus ") ||
+    nama.includes("aneka snack") ||
+    nama.includes("jajanan 3000")
+  ) return "Es atau Jus";
 
   return "Item Khusus Lain";
 }
-
 function susunDataRekapKhusus(dataBulan, hargaMap){
   let laporan = {};
 
@@ -878,7 +906,7 @@ function safeIdKelompok(nama){
 
 function buatHTMLRekapBulananKhusus(dataBulan, hargaMap){
   let laporan = susunDataRekapKhusus(dataBulan, hargaMap);
-  let urutanGrup = ["Mie Ayam", "Bakso & Terang Bulan", "Es, Snack & Jajanan 3000", "Item Khusus Lain"];
+  let urutanGrup = ["Mie Ayam", "Bakso & Terang Bulan", "Es atau Jus", "Es, Snack & Jajanan 3000", "Item Khusus Lain"];
   let adaIsi = urutanGrup.some(nama => laporan[nama] && Object.keys(laporan[nama].baris).length);
 
   window.__rekapKhususLast = laporan;
@@ -890,9 +918,9 @@ function buatHTMLRekapBulananKhusus(dataBulan, hargaMap){
   }
 
   let html = `
-    <div class="detail-khusus-title">Laporan Produk Terpisah Per Pemilik</div>
+    <div class="detail-khusus-title">Laporan Produk Terpisah</div>
     <div class="detail-note">
-      Tiap kelompok dipisah karena pemilik produknya berbeda. Hitungan: Masuk - Sisa = Terjual, lalu Terjual × Harga = Total. Cilok/Tahu/Batagor tetap memakai rekap lama.
+      Tiap kelompok dipisah karena pemilik produknya berbeda. Hitungan: Masuk - Sisa = Terjual, lalu Terjual × Harga = Total. Produk lain tetap dihitung pada rekap utama.
     </div>`;
 
   urutanGrup.forEach(grupNama=>{
@@ -1001,8 +1029,8 @@ function ambilHargaDanJajan(callback){
     if(snapItem.exists()){
       snapItem.forEach(c=>{
         let d = c.val() || {};
-        let nama = (d.nama || d.barang || d.name || "").toLowerCase().trim();
-        hargaMap[nama] = Number(d.harga || 0);
+        let nama = (typeof d === "string" ? d : (d.nama || d.barang || d.name || "")).toLowerCase().trim();
+        if(nama) hargaMap[nama] = Number((d && d.harga) || 0);
       });
     }
 
@@ -1014,136 +1042,63 @@ function ambilHargaDanJajan(callback){
 
 // =================== REKAP (FINAL FIX) ===================
 function loadRekap(){
+  let container=document.getElementById("rekapHarian");
+  if(!container) return;
+  container.innerHTML="Loading...";
 
-let container=document.getElementById("rekapHarian");
-container.innerHTML="Loading...";
+  Promise.all([
+    db.ref("items_pabrik").once("value"),
+    db.ref("jajan_pabrik").once("value")
+  ]).then(([snapItem,snap])=>{
+    if(!snap.exists()){
+      container.innerHTML="Belum ada data";
+      return;
+    }
 
-// ambil harga item
-db.ref("items_pabrik").once("value",snapItem=>{
+    let hargaMap={};
+    if(snapItem.exists()){
+      snapItem.forEach(c=>{
+        let d=c.val();
+        let nama=(typeof d==="string" ? d : (d.nama||d.barang||d.name||""));
+        if(nama) hargaMap[normalText(nama)]=Number((d && d.harga)||0);
+      });
+    }
 
-let hargaMap = {};
+    let grup={};
+    snap.forEach(c=>{
+      let d=c.val();
+      if(d) tambahKeGrup(grup,d,hargaMap,true);
+    });
 
-if(snapItem.exists()){
-snapItem.forEach(c=>{
-let d = c.val();
-let nama = (d.nama || "").toLowerCase().trim();
-hargaMap[nama] = Number(d.harga || 0);
-});
+    container.innerHTML="";
+    let keys=Object.keys(grup).sort((a,b)=>grup[b].tanggalObj-grup[a].tanggalObj);
+    if(!keys.length){
+      container.innerHTML="Belum ada data tanggal yang valid";
+      return;
+    }
+
+    keys.forEach(key=>{
+      let g=grup[key];
+      let terjual=hitungTerjual(g);
+      let div=document.createElement("div");
+      div.className="laporan-card";
+      div.innerHTML=`
+        <div class="laporan-header">Rekap Harian</div>
+        <div class="laporan-tanggal">${g.label}</div>
+        <div class="laporan-items">
+          Masuk Ikhwan: ${g.masukIkhwan}<br>
+          Masuk Akhwat: ${g.masukAkhwat}<br>
+          Sisa Ikhwan: ${g.sisaIkhwan}<br>
+          Sisa Akhwat: ${g.sisaAkhwat}<br><br>
+          <b>Terjual: ${terjual}</b><br>
+          <b>Total: Rp ${g.totalUang.toLocaleString("id-ID")}</b>
+        </div>`;
+      container.appendChild(div);
+    });
+  }).catch(err=>{
+    container.innerHTML="Gagal memuat rekap: "+escText(err.message);
+  });
 }
-
-// ambil data jajan
-db.ref("jajan_pabrik").once("value",snap=>{
-
-if(!snap.exists()){
-container.innerHTML="Belum ada data";
-return;
-}
-
-let data=Object.values(snap.val());
-let grup={};
-
-data.forEach(d=>{
-
-let dateObj = ambilTanggalLaporan(d);
-if(!dateObj) return;
-
-let key = dateObj.toLocaleDateString("id-ID", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit"
-});
-
-let label = formatTanggalHari(dateObj);
-
-if(!grup[key]){
-grup[key]={
-label: label,
-masukIkhwan:0,
-masukAkhwat:0,
-sisaIkhwan:0,
-sisaAkhwat:0,
-totalUang:0
-};
-}
-
-let jenis = (d.jenis || "").toLowerCase();
-let tempat = (d.tempat || "").toLowerCase();
-
-// loop item
-(d.items || []).forEach(i=>{
-
-// Jangan hitung item khusus pada rekap harian
-if(isItemKhusus(i)) return;
-
-let nama = (i.barang || "").toLowerCase().trim();
-let jumlah = Number(i.jumlah || 0);
-let harga = hargaMap[nama] || 0;
-
-let subtotal = jumlah * harga;
-
-// masuk
-if(jenis.includes("masuk") && tempat.includes("ikhwan")){
-  grup[key].masukIkhwan += jumlah;
-  grup[key].totalUang += subtotal;
-}
-
-if(jenis.includes("masuk") && tempat.includes("akhwat")){
-  grup[key].masukAkhwat += jumlah;
-  grup[key].totalUang += subtotal;
-}
-
-// sisa
-if(jenis.includes("sisa") && tempat.includes("ikhwan")){
-  grup[key].sisaIkhwan += jumlah;
-}
-
-if(jenis.includes("sisa") && tempat.includes("akhwat")){
-  grup[key].sisaAkhwat += jumlah;
-}
-
-});
-
-});
-
-// render
-container.innerHTML="";
-
-Object.keys(grup)
-.sort((a,b)=> new Date(b) - new Date(a))
-.forEach(key=>{
-
-let g = grup[key];
-
-let terjual = (g.masukIkhwan + g.masukAkhwat) - (g.sisaIkhwan + g.sisaAkhwat);
-if(terjual < 0) terjual = 0;
-
-let div=document.createElement("div");
-div.className="laporan-card";
-
-div.innerHTML=`
-<div class="laporan-header">Rekap</div>
-<div class="laporan-tanggal">${g.label}</div>
-
-<div class="laporan-items">
-Masuk Ikhwan: ${g.masukIkhwan}<br>
-Masuk Akhwat: ${g.masukAkhwat}<br>
-Sisa Ikhwan: ${g.sisaIkhwan}<br>
-Sisa Akhwat: ${g.sisaAkhwat}<br><br>
-
-<b>Terjual: ${terjual}</b><br>
-<b>Total: Rp ${g.totalUang.toLocaleString("id-ID")}</b>
-</div>
-`;
-
-container.appendChild(div);
-
-});
-
-});
-
-});
-}
-
 
 
 // =================== REKAP BULANAN TABEL ===================
@@ -1243,7 +1198,7 @@ function renderRekapBulanan(semuaData, hargaMap, bulanAktif, tahunAktif){
 
   container.innerHTML = `
     <div class="laporan-card">
-      <div class="laporan-header">Rekap Bulanan Cilok & Jajanan Lama</div>
+      <div class="laporan-header">Rekap Bulanan Produk</div>
       <div class="laporan-tanggal">${namaBulan[Number(bulanAktif)-1]} ${tahunAktif}</div>
 
       <button class="share-bulanan-btn" onclick="kirimGambarRekapBulanan()">📷 Kirim Gambar Bulanan ke WA</button>
@@ -1911,6 +1866,8 @@ function loadMasterItemsEdit(){
           arr.push({
             nama:String(nama).trim(),
             kategori:String(d.kategori||''),
+            kelompokLaporan:String(d.kelompokLaporan||''),
+            harga:Number(d.harga||0),
             urutan:Number(d.urutan||d.order||9999)
           });
         }
@@ -2115,7 +2072,7 @@ let newItems = rows.map((row,index)=>{
   let kategori="";
   let kelompokLaporan="";
   if(vendorCilok.includes(norm(barang))){
-    kelompokLaporan="Vendor Cilok";
+    kelompokLaporan="Es atau Jus";
   }else{
     kategori=master.kategori||"";
     kelompokLaporan=master.kelompokLaporan||kategori||"";
