@@ -1,1 +1,157 @@
-z
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laporan Bulanan Produk Mas Fahmi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#f1f5f9;color:#172554;font-family:Arial,Helvetica,sans-serif}.wrap{max-width:1500px;margin:auto}.top{background:#1e3a8a;color:#fff;padding:20px;border-radius:16px;margin-bottom:16px}.top h1{font-size:22px;margin:0 0 7px}.top p{margin:0;color:#dbeafe;font-size:13px}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#fff;padding:14px;border-radius:12px;margin-bottom:16px;box-shadow:0 2px 8px #0f172a0d}.controls label{font-size:13px;font-weight:bold}.controls select,.controls button{padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:14px}.controls button{background:#1d4ed8;color:white;border:0;font-weight:bold;cursor:pointer}.status{font-size:13px;color:#64748b;margin:10px 2px}.section{background:#fff;border-radius:14px;padding:14px;margin:16px 0;box-shadow:0 2px 8px #0f172a0d}.section h2{font-size:19px;margin:0 0 12px;color:#1e3a8a}.table-scroll{overflow:auto;border:1px solid #e2e8f0;border-radius:9px}table{border-collapse:collapse;min-width:100%;white-space:nowrap;font-size:12px}th,td{border:1px solid #e2e8f0;padding:8px 9px;text-align:center}thead th{background:#dbeafe;color:#1e3a8a;position:sticky;top:0;z-index:1}th:first-child,td:first-child{position:sticky;left:0;background:#f8fafc;text-align:left;z-index:2;min-width:155px;font-weight:bold}thead th:first-child{z-index:3;background:#bfdbfe}.total-row td{background:#eff6ff;font-weight:bold}.total-row td:first-child{background:#dbeafe}.empty{padding:16px;text-align:center;color:#64748b;background:#f8fafc;border-radius:8px}.foot{font-size:12px;color:#64748b;margin:14px 2px}.error{color:#b91c1c;background:#fee2e2;padding:12px;border-radius:8px}
+@media(max-width:600px){body{padding:10px}.top h1{font-size:19px}.section{padding:10px}.controls{gap:8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Laporan Bulanan Produk Mas Fahmi</h1>
+    <p>Rekap jumlah produk masuk per tanggal untuk Maqshof Ikhwan dan Maqshof Akhwat.</p>
+  </header>
+  <div class="controls">
+    <label for="pilihBulan">Bulan</label><select id="pilihBulan"></select>
+    <label for="pilihTahun">Tahun</label><select id="pilihTahun"></select>
+    <button id="btnMuat" type="button">Muat Ulang Data</button>
+  </div>
+  <div id="status" class="status">Menghubungkan ke Firebase...</div>
+  <main id="hasil"></main>
+  <div class="foot">Sumber data: Firebase Realtime Database (jajan_pabrik dan items_pabrik). Angka pada setiap kolom adalah jumlah masuk pada tanggal tersebut.</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script>
+// Menggunakan database Firebase yang sama dengan aplikasi Produk Mas Fahmi.
+const firebaseConfig = {
+  databaseURL: "https://maqshof-d5772-default-rtdb.asia-southeast1.firebasedatabase.app"
+};
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const NAMA_BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const elBulan = document.getElementById('pilihBulan');
+const elTahun = document.getElementById('pilihTahun');
+const elHasil = document.getElementById('hasil');
+const elStatus = document.getElementById('status');
+
+function normal(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g,' '); }
+function angka(v){ const n = Number(v); return Number.isFinite(n) ? n : 0; }
+function tanggalData(d){
+  if (d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.tanggal || ''))) {
+    const [y,m,day] = d.tanggal.split('-').map(Number);
+    return new Date(y,m-1,day);
+  }
+  if (d && d.waktu) { const x = new Date(d.waktu); if (!isNaN(x)) return x; }
+  return null;
+}
+function isiPilihanTanggal(){
+  const now = new Date();
+  elBulan.innerHTML = NAMA_BULAN.map((b,i)=>`<option value="${i+1}" ${i===now.getMonth()?'selected':''}>${b}</option>`).join('');
+  const y = now.getFullYear();
+  elTahun.innerHTML = '';
+  for(let t=y-3;t<=y+1;t++) elTahun.insertAdjacentHTML('beforeend',`<option value="${t}" ${t===y?'selected':''}>${t}</option>`);
+}
+function ambilJumlahMasuk(transaksi,item){
+  // Format terbaru: item menyimpan field masuk dan retur.
+  if(item.masuk !== undefined || item.retur !== undefined) return angka(item.masuk);
+  // Format lama: jumlah disimpan bersama jenis transaksi Masuk/Sisa.
+  const jenis = normal(transaksi.jenis);
+  return jenis.includes('masuk') ? angka(item.jumlah) : 0;
+}
+function tempatTransaksi(transaksi){
+  const t = normal(transaksi.tempat || transaksi.maqshof || transaksi.lokasi);
+  if(t.includes('ikhwan')) return 'ikhwan';
+  if(t.includes('akhwat') || t.includes('akhawat')) return 'akhwat';
+  return '';
+}
+function buatTabel(judul, daftarItem, rekap, jumlahHari){
+  const baris = daftarItem.map(nama=>{
+    const key = normal(nama);
+    const perHari = rekap[key] || {};
+    let total = 0;
+    const cells = Array.from({length:jumlahHari},(_,i)=>{
+      const n = angka(perHari[i+1]); total += n;
+      return `<td>${n || '-'}</td>`;
+    }).join('');
+    return `<tr><td>Masuk ${escapeHtml(nama)}</td>${cells}<td><b>${total}</b></td></tr>`;
+  }).join('');
+  const totalHarian = Array.from({length:jumlahHari},(_,i)=>{
+    return daftarItem.reduce((sum,nama)=>sum+angka((rekap[normal(nama)]||{})[i+1]),0);
+  });
+  const totalBulan = totalHarian.reduce((a,b)=>a+b,0);
+  const totalCells = totalHarian.map(n=>`<td>${n || '-'}</td>`).join('');
+  return `<section class="section"><h2>${judul}</h2><div class="table-scroll"><table><thead><tr><th>Nama Produk</th>${Array.from({length:jumlahHari},(_,i)=>`<th>${i+1}</th>`).join('')}<th>Total</th></tr></thead><tbody>${baris || `<tr><td colspan="${jumlahHari+2}">Belum ada produk masuk pada bulan ini.</td></tr>`}<tr class="total-row"><td>TOTAL MASUK</td>${totalCells}<td>${totalBulan}</td></tr></tbody></table></div></section>`;
+}
+function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+async function muatLaporan(){
+  const bulan = Number(elBulan.value);
+  const tahun = Number(elTahun.value);
+  const jumlahHari = new Date(tahun,bulan,0).getDate();
+  elStatus.textContent = 'Mengambil data dari Firebase...';
+  elHasil.innerHTML = '';
+  try{
+    const [snapMaster,snapTransaksi] = await Promise.all([
+      db.ref('items_pabrik').once('value'),
+      db.ref('jajan_pabrik').once('value')
+    ]);
+    const namaMaster = [];
+    if(snapMaster.exists()) snapMaster.forEach(c=>{
+      const d = c.val();
+      const nama = typeof d === 'string' ? d : (d && (d.nama || d.barang || d.name));
+      if(nama && !namaMaster.some(x=>normal(x)===normal(nama))) namaMaster.push(String(nama).trim());
+    });
+    const rekap = {ikhwan:{},akhwat:{}};
+    const itemAktif = {ikhwan:new Set(),akhwat:new Set()};
+    let jumlahTransaksi = 0;
+    if(snapTransaksi.exists()) snapTransaksi.forEach(c=>{
+      const d = c.val() || {};
+      const date = tanggalData(d);
+      if(!date || date.getFullYear()!==tahun || date.getMonth()+1!==bulan) return;
+      const tempat = tempatTransaksi(d);
+      if(!tempat) return;
+      const hari = date.getDate();
+      (Array.isArray(d.items) ? d.items : []).forEach(item=>{
+        if(!item) return;
+        const nama = String(item.barang || item.nama || '').trim();
+        const qty = ambilJumlahMasuk(d,item);
+        if(!nama || qty<=0) return;
+        const key = normal(nama);
+        if(!rekap[tempat][key]) rekap[tempat][key] = {};
+        rekap[tempat][key][hari] = angka(rekap[tempat][key][hari]) + qty;
+        itemAktif[tempat].add(nama);
+        jumlahTransaksi++;
+      });
+    });
+    // Hanya tampilkan produk master yang memiliki transaksi bulan terpilih;
+    // produk yang belum ada di master tetap dimunculkan jika ditemukan di transaksi.
+    const susunNama = tempat => {
+      const aktif = itemAktif[tempat];
+      const hasil = namaMaster.filter(n=>Array.from(aktif).some(a=>normal(a)===normal(n)));
+      Array.from(aktif).sort((a,b)=>a.localeCompare(b,'id')).forEach(n=>{if(!hasil.some(x=>normal(x)===normal(n))) hasil.push(n);});
+      return hasil;
+    };
+    const namaIkhwan = susunNama('ikhwan');
+    const namaAkhwat = susunNama('akhwat');
+    elHasil.innerHTML = buatTabel('Maqshof Ikhwan',namaIkhwan,rekap.ikhwan,jumlahHari) + buatTabel('Maqshof Akhwat',namaAkhwat,rekap.akhwat,jumlahHari);
+    elStatus.textContent = `Data ${NAMA_BULAN[bulan-1]} ${tahun} berhasil dimuat. ${jumlahTransaksi} baris item masuk ditemukan.`;
+  }catch(err){
+    console.error(err);
+    elStatus.innerHTML = `<div class="error">Gagal mengambil data Firebase: ${escapeHtml(err.message || err)}. Periksa koneksi internet dan aturan akses database.</div>`;
+  }
+}
+
+isiPilihanTanggal();
+document.getElementById('btnMuat').addEventListener('click',muatLaporan);
+elBulan.addEventListener('change',muatLaporan);
+elTahun.addEventListener('change',muatLaporan);
+muatLaporan();
+</script>
+</body>
+</html>
