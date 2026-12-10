@@ -75,6 +75,11 @@ function tempatTransaksi(transaksi){
   if(t.includes('akhwat') || t.includes('akhawat')) return 'akhwat';
   return '';
 }
+function jumlahBulanan(perHari, jumlahHari){
+  let total = 0;
+  for(let hari=1; hari<=jumlahHari; hari++) total += angka(perHari[hari]);
+  return total;
+}
 function buatTabel(judul, daftarItem, rekap, jumlahHari, jenisTabel){
   const baris = daftarItem.map(nama=>{
     const perHari = rekap[normal(nama)] || {};
@@ -82,10 +87,20 @@ function buatTabel(judul, daftarItem, rekap, jumlahHari, jenisTabel){
       const n = angka(perHari[i+1]);
       return `<td>${n || '-'}</td>`;
     }).join('');
-    return `<tr><td>${escapeHtml(nama)}</td>${cells}</tr>`;
+    const total = jumlahBulanan(perHari,jumlahHari);
+    return `<tr><td>${escapeHtml(nama)}</td>${cells}<td class="total-row">${total || '-'}</td></tr>`;
   }).join('');
   const labelKosong = jenisTabel === 'masuk' ? 'Belum ada produk masuk pada bulan ini.' : 'Belum ada data sisa/retur pada bulan ini.';
-  return `<section class="section"><h3>${judul}</h3><div class="table-scroll"><table><thead><tr><th>Nama Produk</th>${Array.from({length:jumlahHari},(_,i)=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody>${baris || `<tr><td colspan="${jumlahHari+1}" class="empty">${labelKosong}</td></tr>`}</tbody></table></div></section>`;
+  return `<section class="section"><h3>${judul}</h3><div class="table-scroll"><table><thead><tr><th>Nama Produk</th>${Array.from({length:jumlahHari},(_,i)=>`<th>${i+1}</th>`).join('')}<th>Total</th></tr></thead><tbody>${baris || `<tr><td colspan="${jumlahHari+2}" class="empty">${labelKosong}</td></tr>`}</tbody></table></div></section>`;
+}
+function buatTabelTotal(daftarItem, rekapMasuk, rekapRetur, jumlahHari){
+  const baris = daftarItem.map(nama=>{
+    const masuk = jumlahBulanan(rekapMasuk[normal(nama)] || {}, jumlahHari);
+    const retur = jumlahBulanan(rekapRetur[normal(nama)] || {}, jumlahHari);
+    const bersih = masuk - retur;
+    return `<tr><td>${escapeHtml(nama)}</td><td>${masuk || '-'}</td><td>${retur || '-'}</td><td class="total-row">${bersih}</td></tr>`;
+  }).join('');
+  return `<section class="section"><h3>Tabel Total (Masuk - Sisa / Retur)</h3><div class="table-scroll"><table><thead><tr><th>Nama Produk</th><th>Total Masuk</th><th>Total Sisa / Retur</th><th>Total Bersih / Terjual</th></tr></thead><tbody>${baris || `<tr><td colspan="4" class="empty">Belum ada data total pada bulan ini.</td></tr>`}</tbody></table></div></section>`;
 }
 function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
@@ -144,12 +159,16 @@ async function muatLaporan(){
       Array.from(aktif).sort((a,b)=>a.localeCompare(b,'id')).forEach(n=>{if(!hasil.some(x=>normal(x)===normal(n))) hasil.push(n);});
       return hasil;
     };
-    const renderMaqshof = (judul,tempat) => `
+    const renderMaqshof = (judul,tempat) => {
+      const daftar = susunNama(tempat);
+      return `
       <div class="maqshof-block">
         <h2 class="maqshof-title">${judul}</h2>
-        ${buatTabel('Tabel Masuk',susunNama(tempat),rekap[tempat].masuk,jumlahHari,'masuk')}
-        ${buatTabel('Tabel Sisa / Retur',susunNama(tempat),rekap[tempat].retur,jumlahHari,'retur')}
+        ${buatTabel('Tabel Masuk',daftar,rekap[tempat].masuk,jumlahHari,'masuk')}
+        ${buatTabel('Tabel Sisa / Retur',daftar,rekap[tempat].retur,jumlahHari,'retur')}
+        ${buatTabelTotal(daftar,rekap[tempat].masuk,rekap[tempat].retur,jumlahHari)}
       </div>`;
+    };
     elHasil.innerHTML = renderMaqshof('Maqshof Ikhwan','ikhwan') + renderMaqshof('Maqshof Akhwat','akhwat');
     elStatus.textContent = `Data ${NAMA_BULAN[bulan-1]} ${tahun} berhasil dimuat. ${jumlahBaris} baris data produk ditemukan.`;
   }catch(err){
