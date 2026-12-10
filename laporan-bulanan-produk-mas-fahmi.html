@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Laporan Bulanan Produk Mas Fahmi</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:18px;background:#f1f5f9;color:#172554;font-family:Arial,Helvetica,sans-serif}.wrap{max-width:1500px;margin:auto}.top{background:#1e3a8a;color:#fff;padding:20px;border-radius:16px;margin-bottom:16px}.top h1{font-size:22px;margin:0 0 7px}.top p{margin:0;color:#dbeafe;font-size:13px}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#fff;padding:14px;border-radius:12px;margin-bottom:16px;box-shadow:0 2px 8px #0f172a0d}.controls label{font-size:13px;font-weight:bold}.controls select,.controls button{padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:14px}.controls button{background:#1d4ed8;color:white;border:0;font-weight:bold;cursor:pointer}.status{font-size:13px;color:#64748b;margin:10px 2px}.section{background:#fff;border-radius:14px;padding:14px;margin:16px 0;box-shadow:0 2px 8px #0f172a0d}.section h2{font-size:19px;margin:0 0 12px;color:#1e3a8a}.table-scroll{overflow:auto;border:1px solid #e2e8f0;border-radius:9px}table{border-collapse:collapse;min-width:100%;white-space:nowrap;font-size:12px}th,td{border:1px solid #e2e8f0;padding:8px 9px;text-align:center}thead th{background:#dbeafe;color:#1e3a8a;position:sticky;top:0;z-index:1}th:first-child,td:first-child{position:sticky;left:0;background:#f8fafc;text-align:left;z-index:2;min-width:155px;font-weight:bold}thead th:first-child{z-index:3;background:#bfdbfe}.total-row td{background:#eff6ff;font-weight:bold}.total-row td:first-child{background:#dbeafe}.empty{padding:16px;text-align:center;color:#64748b;background:#f8fafc;border-radius:8px}.foot{font-size:12px;color:#64748b;margin:14px 2px}.error{color:#b91c1c;background:#fee2e2;padding:12px;border-radius:8px}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#f1f5f9;color:#172554;font-family:Arial,Helvetica,sans-serif}.wrap{max-width:1500px;margin:auto}.top{background:#1e3a8a;color:#fff;padding:20px;border-radius:16px;margin-bottom:16px}.top h1{font-size:22px;margin:0 0 7px}.top p{margin:0;color:#dbeafe;font-size:13px}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#fff;padding:14px;border-radius:12px;margin-bottom:16px;box-shadow:0 2px 8px #0f172a0d}.controls label{font-size:13px;font-weight:bold}.controls select,.controls button{padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:14px}.controls button{background:#1d4ed8;color:white;border:0;font-weight:bold;cursor:pointer}.status{font-size:13px;color:#64748b;margin:10px 2px}.section{background:#fff;border-radius:14px;padding:14px;margin:16px 0;box-shadow:0 2px 8px #0f172a0d}.section h2{font-size:19px;margin:0 0 12px;color:#1e3a8a}.section h3{font-size:15px;margin:0 0 10px;color:#334155}.maqshof-title{font-size:21px;color:#1e3a8a;margin:20px 2px 10px;padding-bottom:8px;border-bottom:2px solid #bfdbfe}.maqshof-block{background:#eaf1ff;padding:10px;border-radius:14px;margin:16px 0}.maqshof-block .section{margin:10px 0}.table-scroll{overflow:auto;border:1px solid #e2e8f0;border-radius:9px}table{border-collapse:collapse;min-width:100%;white-space:nowrap;font-size:12px}th,td{border:1px solid #e2e8f0;padding:8px 9px;text-align:center}thead th{background:#dbeafe;color:#1e3a8a;position:sticky;top:0;z-index:1}th:first-child,td:first-child{position:sticky;left:0;background:#f8fafc;text-align:left;z-index:2;min-width:155px;font-weight:bold}thead th:first-child{z-index:3;background:#bfdbfe}.total-row td{background:#eff6ff;font-weight:bold}.total-row td:first-child{background:#dbeafe}.empty{padding:16px;text-align:center;color:#64748b;background:#f8fafc;border-radius:8px}.foot{font-size:12px;color:#64748b;margin:14px 2px}.error{color:#b91c1c;background:#fee2e2;padding:12px;border-radius:8px}
 @media(max-width:600px){body{padding:10px}.top h1{font-size:19px}.section{padding:10px}.controls{gap:8px}}
 </style>
 </head>
@@ -13,19 +13,21 @@
 <div class="wrap">
   <header class="top">
     <h1>Laporan Bulanan Produk Mas Fahmi</h1>
-    <p>Rekap jumlah produk masuk per tanggal untuk Maqshof Ikhwan dan Maqshof Akhwat.</p>
+    <p>Rekap jumlah produk masuk dan sisa/retur per tanggal untuk Maqshof Ikhwan dan Maqshof Akhwat.</p>
   </header>
   <div class="controls">
     <label for="pilihBulan">Bulan</label><select id="pilihBulan"></select>
     <label for="pilihTahun">Tahun</label><select id="pilihTahun"></select>
     <button id="btnMuat" type="button">Muat Ulang Data</button>
+    <button id="btnGambar" type="button">📷 Jadikan Gambar & Kirim WA</button>
   </div>
   <div id="status" class="status">Menghubungkan ke Firebase...</div>
   <main id="hasil"></main>
-  <div class="foot">Sumber data: Firebase Realtime Database (jajan_pabrik dan items_pabrik). Angka pada setiap kolom adalah jumlah masuk pada tanggal tersebut.</div>
+  <div class="foot">Sumber data: Firebase Realtime Database (jajan_pabrik dan items_pabrik). Tabel Masuk dan Sisa/Retur ditampilkan terpisah.</div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script>
 // Menggunakan database Firebase yang sama dengan aplikasi Produk Mas Fahmi.
 const firebaseConfig = {
@@ -57,12 +59,15 @@ function isiPilihanTanggal(){
   elTahun.innerHTML = '';
   for(let t=y-3;t<=y+1;t++) elTahun.insertAdjacentHTML('beforeend',`<option value="${t}" ${t===y?'selected':''}>${t}</option>`);
 }
-function ambilJumlahMasuk(transaksi,item){
-  // Format terbaru: item menyimpan field masuk dan retur.
-  if(item.masuk !== undefined || item.retur !== undefined) return angka(item.masuk);
-  // Format lama: jumlah disimpan bersama jenis transaksi Masuk/Sisa.
+function jumlahItem(transaksi,item,jenisTabel){
+  // Format baru: setiap item mempunyai field masuk dan retur.
+  if(item.masuk !== undefined || item.retur !== undefined){
+    return jenisTabel === 'masuk' ? angka(item.masuk) : angka(item.retur);
+  }
+  // Format lama: jumlah berada di transaksi.jenis (Masuk atau Sisa/Retur).
   const jenis = normal(transaksi.jenis);
-  return jenis.includes('masuk') ? angka(item.jumlah) : 0;
+  if(jenisTabel === 'masuk') return jenis.includes('masuk') ? angka(item.jumlah) : 0;
+  return (jenis.includes('sisa') || jenis.includes('retur')) ? angka(item.jumlah) : 0;
 }
 function tempatTransaksi(transaksi){
   const t = normal(transaksi.tempat || transaksi.maqshof || transaksi.lokasi);
@@ -70,23 +75,17 @@ function tempatTransaksi(transaksi){
   if(t.includes('akhwat') || t.includes('akhawat')) return 'akhwat';
   return '';
 }
-function buatTabel(judul, daftarItem, rekap, jumlahHari){
+function buatTabel(judul, daftarItem, rekap, jumlahHari, jenisTabel){
   const baris = daftarItem.map(nama=>{
-    const key = normal(nama);
-    const perHari = rekap[key] || {};
-    let total = 0;
+    const perHari = rekap[normal(nama)] || {};
     const cells = Array.from({length:jumlahHari},(_,i)=>{
-      const n = angka(perHari[i+1]); total += n;
+      const n = angka(perHari[i+1]);
       return `<td>${n || '-'}</td>`;
     }).join('');
-    return `<tr><td>Masuk ${escapeHtml(nama)}</td>${cells}<td><b>${total}</b></td></tr>`;
+    return `<tr><td>${escapeHtml(nama)}</td>${cells}</tr>`;
   }).join('');
-  const totalHarian = Array.from({length:jumlahHari},(_,i)=>{
-    return daftarItem.reduce((sum,nama)=>sum+angka((rekap[normal(nama)]||{})[i+1]),0);
-  });
-  const totalBulan = totalHarian.reduce((a,b)=>a+b,0);
-  const totalCells = totalHarian.map(n=>`<td>${n || '-'}</td>`).join('');
-  return `<section class="section"><h2>${judul}</h2><div class="table-scroll"><table><thead><tr><th>Nama Produk</th>${Array.from({length:jumlahHari},(_,i)=>`<th>${i+1}</th>`).join('')}<th>Total</th></tr></thead><tbody>${baris || `<tr><td colspan="${jumlahHari+2}">Belum ada produk masuk pada bulan ini.</td></tr>`}<tr class="total-row"><td>TOTAL MASUK</td>${totalCells}<td>${totalBulan}</td></tr></tbody></table></div></section>`;
+  const labelKosong = jenisTabel === 'masuk' ? 'Belum ada produk masuk pada bulan ini.' : 'Belum ada data sisa/retur pada bulan ini.';
+  return `<section class="section"><h3>${judul}</h3><div class="table-scroll"><table><thead><tr><th>Nama Produk</th>${Array.from({length:jumlahHari},(_,i)=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody>${baris || `<tr><td colspan="${jumlahHari+1}" class="empty">${labelKosong}</td></tr>`}</tbody></table></div></section>`;
 }
 function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
@@ -107,9 +106,12 @@ async function muatLaporan(){
       const nama = typeof d === 'string' ? d : (d && (d.nama || d.barang || d.name));
       if(nama && !namaMaster.some(x=>normal(x)===normal(nama))) namaMaster.push(String(nama).trim());
     });
-    const rekap = {ikhwan:{},akhwat:{}};
+    const rekap = {
+      ikhwan:{masuk:{},retur:{}},
+      akhwat:{masuk:{},retur:{}}
+    };
     const itemAktif = {ikhwan:new Set(),akhwat:new Set()};
-    let jumlahTransaksi = 0;
+    let jumlahBaris = 0;
     if(snapTransaksi.exists()) snapTransaksi.forEach(c=>{
       const d = c.val() || {};
       const date = tanggalData(d);
@@ -120,35 +122,78 @@ async function muatLaporan(){
       (Array.isArray(d.items) ? d.items : []).forEach(item=>{
         if(!item) return;
         const nama = String(item.barang || item.nama || '').trim();
-        const qty = ambilJumlahMasuk(d,item);
-        if(!nama || qty<=0) return;
+        if(!nama) return;
+        const masuk = jumlahItem(d,item,'masuk');
+        const retur = jumlahItem(d,item,'retur');
+        if(masuk<=0 && retur<=0) return;
         const key = normal(nama);
-        if(!rekap[tempat][key]) rekap[tempat][key] = {};
-        rekap[tempat][key][hari] = angka(rekap[tempat][key][hari]) + qty;
+        ['masuk','retur'].forEach(jenis=>{
+          const qty = jenis === 'masuk' ? masuk : retur;
+          if(qty<=0) return;
+          if(!rekap[tempat][jenis][key]) rekap[tempat][jenis][key] = {};
+          rekap[tempat][jenis][key][hari] = angka(rekap[tempat][jenis][key][hari]) + qty;
+        });
         itemAktif[tempat].add(nama);
-        jumlahTransaksi++;
+        jumlahBaris++;
       });
     });
-    // Hanya tampilkan produk master yang memiliki transaksi bulan terpilih;
-    // produk yang belum ada di master tetap dimunculkan jika ditemukan di transaksi.
+    // Produk hanya dimunculkan jika ada transaksi masuk atau retur pada bulan terpilih.
     const susunNama = tempat => {
       const aktif = itemAktif[tempat];
       const hasil = namaMaster.filter(n=>Array.from(aktif).some(a=>normal(a)===normal(n)));
       Array.from(aktif).sort((a,b)=>a.localeCompare(b,'id')).forEach(n=>{if(!hasil.some(x=>normal(x)===normal(n))) hasil.push(n);});
       return hasil;
     };
-    const namaIkhwan = susunNama('ikhwan');
-    const namaAkhwat = susunNama('akhwat');
-    elHasil.innerHTML = buatTabel('Maqshof Ikhwan',namaIkhwan,rekap.ikhwan,jumlahHari) + buatTabel('Maqshof Akhwat',namaAkhwat,rekap.akhwat,jumlahHari);
-    elStatus.textContent = `Data ${NAMA_BULAN[bulan-1]} ${tahun} berhasil dimuat. ${jumlahTransaksi} baris item masuk ditemukan.`;
+    const renderMaqshof = (judul,tempat) => `
+      <div class="maqshof-block">
+        <h2 class="maqshof-title">${judul}</h2>
+        ${buatTabel('Tabel Masuk',susunNama(tempat),rekap[tempat].masuk,jumlahHari,'masuk')}
+        ${buatTabel('Tabel Sisa / Retur',susunNama(tempat),rekap[tempat].retur,jumlahHari,'retur')}
+      </div>`;
+    elHasil.innerHTML = renderMaqshof('Maqshof Ikhwan','ikhwan') + renderMaqshof('Maqshof Akhwat','akhwat');
+    elStatus.textContent = `Data ${NAMA_BULAN[bulan-1]} ${tahun} berhasil dimuat. ${jumlahBaris} baris data produk ditemukan.`;
   }catch(err){
     console.error(err);
     elStatus.innerHTML = `<div class="error">Gagal mengambil data Firebase: ${escapeHtml(err.message || err)}. Periksa koneksi internet dan aturan akses database.</div>`;
   }
 }
 
+async function jadikanGambarDanKirim(){
+  if(!window.html2canvas){ alert('Fitur gambar belum termuat. Periksa koneksi internet lalu coba lagi.'); return; }
+  if(!elHasil.children.length){ alert('Muat laporan terlebih dahulu.'); return; }
+  const bulan = Number(elBulan.value), tahun = Number(elTahun.value);
+  const area = document.createElement('div');
+  area.style.cssText = 'position:fixed;left:-100000px;top:0;width:max-content;min-width:1100px;padding:24px;background:#f1f5f9;color:#172554;font-family:Arial,sans-serif;z-index:-1';
+  area.innerHTML = `<div style="background:#1e3a8a;color:white;padding:22px;border-radius:14px;margin-bottom:16px"><div style="font-size:25px;font-weight:bold">Laporan Bulanan Produk Mas Fahmi</div><div style="margin-top:7px">${NAMA_BULAN[bulan-1]} ${tahun}</div></div>`;
+  const clone = elHasil.cloneNode(true);
+  clone.style.width = 'max-content';
+  clone.querySelectorAll('.table-scroll').forEach(x=>{x.style.overflow='visible';x.style.width='max-content';});
+  clone.querySelectorAll('table').forEach(x=>{x.style.width='max-content';x.style.minWidth='0';});
+  clone.querySelectorAll('th,td').forEach(x=>{x.style.position='static';});
+  area.appendChild(clone);
+  document.body.appendChild(area);
+  try{
+    const canvas = await html2canvas(area,{scale:2,backgroundColor:'#f1f5f9',useCORS:true,windowWidth:Math.max(document.documentElement.clientWidth,area.scrollWidth)});
+    const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(!blob) throw new Error('Gagal membuat gambar laporan.');
+    const file = new File([blob],`laporan-bulanan-produk-${tahun}-${String(bulan).padStart(2,'0')}.png`,{type:'image/png'});
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'Laporan Bulanan Produk Mas Fahmi',text:`Laporan ${NAMA_BULAN[bulan-1]} ${tahun}`});
+    }else{
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download=file.name; a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1500);
+      alert('Gambar berhasil dibuat dan diunduh. Silakan lampirkan gambar tersebut ke WhatsApp.');
+    }
+  }catch(err){
+    if(err && err.name==='AbortError') return;
+    console.error(err); alert('Gagal membuat/membagikan gambar: '+(err.message||err));
+  }finally{ area.remove(); }
+}
+
 isiPilihanTanggal();
 document.getElementById('btnMuat').addEventListener('click',muatLaporan);
+document.getElementById('btnGambar').addEventListener('click',jadikanGambarDanKirim);
 elBulan.addEventListener('change',muatLaporan);
 elTahun.addEventListener('change',muatLaporan);
 muatLaporan();
