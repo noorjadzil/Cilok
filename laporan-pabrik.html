@@ -405,7 +405,6 @@ box-shadow:0 8px 18px rgba(15,23,42,.14);
 <div style="display:flex;margin-bottom:10px;">
   <button id="btnLaporan" class="tab-btn active" onclick="showTab('laporan')">Laporan</button>
   <button id="btnRekap" class="tab-btn nonactive" onclick="showTab('rekap')">Rekap</button>
-  <button id="btnBulanan" class="tab-btn nonactive" onclick="showTab('bulanan')">Bulanan</button>
 </div>
 
 <button id="btnModeHapus" class="delete-toggle-btn" onclick="toggleModeHapus()">🗑️ Menu Hapus</button>
@@ -432,9 +431,6 @@ box-shadow:0 8px 18px rgba(15,23,42,.14);
   <div id="rekapHarian">Loading...</div>
 </div>
 
-<div id="tabBulanan" style="display:none;">
-  <div id="rekapBulanan">Loading...</div>
-</div>
 
 </div>
 </div>
@@ -492,11 +488,9 @@ function kembali(){
 function showTab(tab){
   const laporan = document.getElementById("tabLaporan");
   const rekap = document.getElementById("tabRekap");
-  const bulanan = document.getElementById("tabBulanan");
 
   const btnLaporan = document.getElementById("btnLaporan");
   const btnRekap = document.getElementById("btnRekap");
-  const btnBulanan = document.getElementById("btnBulanan");
   const btnModeHapus = document.getElementById("btnModeHapus");
   const deleteToolbar = document.getElementById("deleteToolbar");
 
@@ -504,11 +498,9 @@ function showTab(tab){
 
   laporan.style.display = tab === "laporan" ? "block" : "none";
   rekap.style.display = tab === "rekap" ? "block" : "none";
-  bulanan.style.display = tab === "bulanan" ? "block" : "none";
 
   btnLaporan.className = tab === "laporan" ? "tab-btn active" : "tab-btn nonactive";
   btnRekap.className = tab === "rekap" ? "tab-btn active" : "tab-btn nonactive";
-  btnBulanan.className = tab === "bulanan" ? "tab-btn active" : "tab-btn nonactive";
 
   if(btnModeHapus) btnModeHapus.style.display = tab === "laporan" ? "block" : "none";
   if(deleteToolbar && tab !== "laporan") deleteToolbar.classList.remove("active");
