@@ -227,22 +227,6 @@ img{
 .kategori-box .row:last-child{border-bottom:none}
 hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}
 
-.subtabs{
-display:grid;
-grid-template-columns:repeat(5,1fr);
-gap:4px;
-margin:12px 0;
-position:sticky;
-top:0;
-align-self:start;
-background:#fff;
-z-index:99999;
-padding:8px 0;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);border-bottom:1px solid #e5e7eb;
-}
-.subtab{padding:10px 2px;border:none;border-radius:10px;background:#e2e8f0;color:#0f172a;font-weight:700;font-size:12px;line-height:1.1}
-.subtab.active{background:#1e3a8a;color:#fff}
-.tab-pane{display:none}
-.tab-pane.active{display:block}
 .action-bar{position:fixed;left:0;right:0;bottom:0;background:#fff;padding:10px;border-top:1px solid #ddd;z-index:9999;max-width:520px;margin:auto}
 
 </style>
@@ -300,20 +284,12 @@ padding:8px 0;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);border-bot
 
       <label>Tempat</label>
 <div class="jenis-box">
-<button type="button" id="btnIkhwan" class="active" onclick="setTempat('Ikhwan')">Ikhwan</button>
-<button type="button" id="btnAkhwat" onclick="setTempat('Akhwat')">Akhwat</button>
+<button type="button" id="btnAkhwat" class="active" onclick="setTempat('Akhwat')">Akhwat</button>
 </div>
-<input type="hidden" id="tempat" value="Ikhwan">
+<input type="hidden" id="tempat" value="Akhwat">
 
       
-<div class="subtabs">
-<button type="button" class="subtab active" onclick="showSection('firebase',this)">Cilok</button>
-<button type="button" class="subtab" onclick="showSection('maklor',this)">Maklor</button>
-<button type="button" class="subtab" onclick="showSection('wa',this)">WA</button>
-<button type="button" class="subtab" onclick="showSection('snack',this)">Minum</button>
-<button type="button" class="subtab" onclick="showSection('mie',this)">Makan</button>
-</div>
-<div id="firebase" class="tab-pane active">
+<div id="firebase">
 <h3>Item Firebase</h3>
       <span class="badge">Masuk Firebase + WhatsApp</span>
       <div class="info">Contoh: Tahu, Batagor, dan item dari database Firebase. Item ini akan tersimpan ke laporan Firebase.</div>
@@ -332,48 +308,7 @@ padding:8px 0;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);border-bot
 
       </div>
 
-<div id="maklor" class="tab-pane">
-<h3>Maklor</h3>
-<div class="kategori-box">
-<div id="dynamicMaklor"></div>
-</div>
-</div>
-<div id="mie" class="tab-pane"><h3>Makanan</h3>
-      <span class="badge">Masuk Firebase, tetapi laporan dipisah</span>
-      <div class="info">Bagian ini tambahan saja. Input Cilok/Tahu/Batagor di atas tetap seperti sebelumnya dan tidak diubah.</div>
-
-      <div class="kategori-box" data-kategori="Mie Ayam">
-        <div class="kategori-title">Mie Ayam</div>
-        <div id="kategoriMieAyam"></div>
-      </div>
-
-      <div class="kategori-box" data-kategori="Bakso & Terang Bulan">
-        <div class="kategori-title">Bakso & Terang Bulan (Kelompok Makan)</div>
-        <div id="kategoriBaksoTerangBulan"></div>
-      </div>
-
-      </div><div id="snack" class="tab-pane"><div class="kategori-box"><div class="kategori-title">🧃 Minuman</div><div id="kategoriEsSnack"></div></div><div class="kategori-box"><div class="kategori-title">🍪 Snack</div><div class="info">Aneka Snack & Jajanan 3000</div></div>
-        
-      </div>
-
-      </div>
-<div id="wa" class="tab-pane"><h3>Item Tambahan WA</h3>
-      <span class="badge">Hanya WhatsApp, tidak masuk Firebase</span>
-      <div class="info">Bagian ini hanya untuk item luar yang tidak masuk Firebase/kelompok. Jika item sudah ada di Firebase seperti Mie Ayam, Terang Bulan, Es Teh, Bakso, dll, otomatis tidak ditampilkan di sini agar tidak dobel.</div>
-      <div id="waOnlyItemsBox"></div>
-
-      <button class="gray" type="button" onclick="toggleSettingWAOnly()">⚙️ Setting Item Tambahan WA</button>
-      <div id="settingWAOnly" style="display:none">
-        <label>Tambah Item Tambahan WA</label>
-        <div class="setting-row">
-          <input id="itemWAOnlyBaru" type="text" placeholder="Nama item baru">
-          <button type="button" onclick="tambahItemWAOnly()">+</button>
-        </div>
-        <div id="settingWAOnlyBox"></div>
-        <button class="red" type="button" onclick="resetItemWAOnly()">Reset Item Tambahan</button>
-      </div>
-
-      </div><label>Catatan</label>
+<label>Catatan</label>
       <textarea id="catatan"></textarea>
 
       <div class="preview" id="previewWA">Hasil laporan WA akan muncul di sini...</div>
@@ -467,9 +402,8 @@ btnPagi.classList.remove('active');btnMalam.classList.remove('active');
 (v==='Pagi'?btnPagi:btnMalam).classList.add('active');
 }
 function setTempat(v){
-document.getElementById('tempat').value=v;
-btnIkhwan.classList.remove('active');btnAkhwat.classList.remove('active');
-(v==='Ikhwan'?btnIkhwan:btnAkhwat).classList.add('active');
+document.getElementById('tempat').value='Akhwat';
+btnAkhwat.classList.add('active');
 }
 
 function setJenis(jenis){
@@ -677,7 +611,7 @@ function loadItems(){
     });
 
     aktifkanGeserItem();
-    renderItemKhususFirebase(); renderMaklorItems();
+    renderItemKhususFirebase();
     loadDropdownItems();
 
     // Setelah master Firebase terbaca, bersihkan WA-only dari item yang sudah masuk Firebase/kelompok.
@@ -1010,14 +944,14 @@ function buatTeksWA(itemsFirebase, itemsWAOnly){
 }
 
 function buatPreviewWA(){
-  let itemsFirebase = ambilItemsFirebase().concat(ambilItemsMaklor()).concat(ambilItemsKhususFirebase());
+  let itemsFirebase = ambilItemsFirebase().concat(ambilItemsKhususFirebase());
   let itemsWAOnly = ambilItemsWAOnly();
   laporanText = buatTeksWA(itemsFirebase, itemsWAOnly);
   document.getElementById("previewWA").innerText = laporanText;
 }
 
 async function kirim(){
-  let itemsFirebase = ambilItemsFirebase().concat(ambilItemsMaklor()).concat(ambilItemsKhususFirebase());
+  let itemsFirebase = ambilItemsFirebase().concat(ambilItemsKhususFirebase());
   let itemsWAOnly = ambilItemsWAOnly();
 
   if(itemsFirebase.length === 0 && itemsWAOnly.length === 0){
