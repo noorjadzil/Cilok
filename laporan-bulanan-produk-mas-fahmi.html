@@ -234,39 +234,166 @@ async function muatLaporan(){
 }
 
 async function jadikanGambarDanKirim(){
-  if(!window.html2canvas){ alert('Fitur gambar belum termuat. Periksa koneksi internet lalu coba lagi.'); return; }
-  const activePanel = document.getElementById('panelTagihan').style.display !== 'none' ? document.getElementById('panelTagihan') : document.getElementById('panelLaporan');
-  if(!activePanel.children.length){ alert('Muat laporan terlebih dahulu.'); return; }
+  if(!window.html2canvas){
+    alert('Fitur gambar belum termuat. Periksa koneksi internet lalu coba lagi.');
+    return;
+  }
+
+  const activePanel = document.getElementById('panelTagihan').style.display !== 'none'
+    ? document.getElementById('panelTagihan')
+    : document.getElementById('panelLaporan');
+
+  if(!activePanel.children.length){
+    alert('Muat laporan terlebih dahulu.');
+    return;
+  }
+
   const bulan = Number(elBulan.value), tahun = Number(elTahun.value);
+  const isTagihan = activePanel.id === 'panelTagihan';
+
+  // Gunakan lebar kanvas tetap agar konten memenuhi gambar dan berada simetris.
+  // Laporan harian perlu bidang lebih lebar karena memiliki kolom tanggal 1-31.
+  const exportWidth = isTagihan ? 1280 : 1900;
   const area = document.createElement('div');
-  area.style.cssText = 'position:fixed;left:-100000px;top:0;width:max-content;min-width:1100px;padding:24px;background:#f1f5f9;color:#172554;font-family:Arial,sans-serif;z-index:-1';
-  const judulGambar = activePanel.id === 'panelTagihan' ? 'Total Tagihan Produk Mas Fahmi' : 'Laporan Bulanan Produk Mas Fahmi';
-  area.innerHTML = `<div style="background:#1e3a8a;color:white;padding:22px;border-radius:14px;margin-bottom:16px"><div style="font-size:25px;font-weight:bold">${judulGambar}</div><div style="margin-top:7px">${NAMA_BULAN[bulan-1]} ${tahun}</div></div>`;
+  area.style.cssText = `
+    position:fixed;
+    left:-30000px;
+    top:0;
+    width:${exportWidth}px;
+    padding:34px;
+    margin:0;
+    background:#f1f5f9;
+    color:#172554;
+    font-family:Arial,Helvetica,sans-serif;
+    box-sizing:border-box;
+  `;
+
+  const judulGambar = isTagihan
+    ? 'Total Tagihan Produk Mas Fahmi'
+    : 'Laporan Bulanan Produk Mas Fahmi';
+
+  area.innerHTML = `
+    <div style="
+      width:100%;box-sizing:border-box;
+      background:#1e3a8a;color:#fff;
+      padding:28px 32px;border-radius:16px;
+      margin:0 0 22px;text-align:center;
+    ">
+      <div style="font-size:30px;font-weight:700;line-height:1.25">${judulGambar}</div>
+      <div style="font-size:19px;margin-top:9px">${NAMA_BULAN[bulan-1]} ${tahun}</div>
+    </div>
+  `;
+
   const clone = activePanel.cloneNode(true);
-  clone.style.display = 'block';
-  clone.style.width = 'max-content';
-  clone.querySelectorAll('.table-scroll').forEach(x=>{x.style.overflow='visible';x.style.width='max-content';});
-  clone.querySelectorAll('table').forEach(x=>{x.style.width='max-content';x.style.minWidth='0';});
-  clone.querySelectorAll('th,td').forEach(x=>{x.style.position='static';});
+  clone.style.cssText = `
+    display:block !important;
+    width:100% !important;
+    max-width:none !important;
+    margin:0 !important;
+    padding:0 !important;
+    box-sizing:border-box !important;
+  `;
+
+  // Normalisasi seluruh kartu, tabel, dan kolom agar lebar terdistribusi
+  // merata dan tidak tertinggal menumpuk di sisi kiri gambar.
+  clone.querySelectorAll('.maqshof-block,.section').forEach(el=>{
+    el.style.width = '100%';
+    el.style.maxWidth = 'none';
+    el.style.boxSizing = 'border-box';
+    el.style.marginLeft = '0';
+    el.style.marginRight = '0';
+  });
+
+  clone.querySelectorAll('.table-scroll').forEach(el=>{
+    el.style.width = '100%';
+    el.style.maxWidth = 'none';
+    el.style.overflow = 'visible';
+    el.style.boxSizing = 'border-box';
+  });
+
+  clone.querySelectorAll('table').forEach(table=>{
+    table.style.width = '100%';
+    table.style.minWidth = '0';
+    table.style.maxWidth = 'none';
+    table.style.tableLayout = isTagihan ? 'auto' : 'fixed';
+    table.style.whiteSpace = 'normal';
+    table.style.borderCollapse = 'collapse';
+  });
+
+  clone.querySelectorAll('th,td').forEach(cell=>{
+    cell.style.position = 'static';
+    cell.style.whiteSpace = 'normal';
+    cell.style.overflowWrap = 'anywhere';
+    cell.style.padding = isTagihan ? '12px 10px' : '7px 4px';
+    cell.style.fontSize = isTagihan ? '15px' : '12px';
+    cell.style.textAlign = 'center';
+    cell.style.verticalAlign = 'middle';
+  });
+
+  // Kolom nama produk tetap rata kiri dan cukup lebar.
+  clone.querySelectorAll('tr').forEach(row=>{
+    const first = row.children && row.children[0];
+    if(first){
+      first.style.textAlign = 'left';
+      first.style.minWidth = isTagihan ? '190px' : '150px';
+    }
+  });
+
+  clone.querySelectorAll('h2,h3').forEach(h=>{
+    h.style.textAlign = 'left';
+    h.style.marginTop = '0';
+  });
+
   area.appendChild(clone);
   document.body.appendChild(area);
+
   try{
-    const canvas = await html2canvas(area,{scale:2,backgroundColor:'#f1f5f9',useCORS:true,windowWidth:Math.max(document.documentElement.clientWidth,area.scrollWidth)});
+    // Tunggu layout dan font selesai sebelum dirender.
+    if(document.fonts && document.fonts.ready) await document.fonts.ready;
+
+    const canvas = await html2canvas(area,{
+      scale:2,
+      backgroundColor:'#f1f5f9',
+      useCORS:true,
+      width:exportWidth,
+      windowWidth:exportWidth,
+      scrollX:0,
+      scrollY:0
+    });
+
     const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if(!blob) throw new Error('Gagal membuat gambar laporan.');
-    const file = new File([blob],`laporan-bulanan-produk-${tahun}-${String(bulan).padStart(2,'0')}.png`,{type:'image/png'});
+
+    const file = new File(
+      [blob],
+      `laporan-produk-mas-fahmi-${isTagihan?'tagihan-':''}${tahun}-${String(bulan).padStart(2,'0')}.png`,
+      {type:'image/png'}
+    );
+
     if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:'Laporan Bulanan Produk Mas Fahmi',text:`Laporan ${NAMA_BULAN[bulan-1]} ${tahun}`});
+      await navigator.share({
+        files:[file],
+        title:judulGambar,
+        text:`${judulGambar} - ${NAMA_BULAN[bulan-1]} ${tahun}`
+      });
     }else{
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href=url; a.download=file.name; a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1500);
-      alert('Gambar berhasil dibuat dan diunduh. Silakan lampirkan gambar tersebut ke WhatsApp.');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),2000);
+      alert('Gambar sudah dibuat dan diunduh. Silakan lampirkan ke WhatsApp.');
     }
   }catch(err){
     if(err && err.name==='AbortError') return;
-    console.error(err); alert('Gagal membuat/membagikan gambar: '+(err.message||err));
-  }finally{ area.remove(); }
+    console.error(err);
+    alert('Gagal membuat/membagikan gambar: '+(err.message||err));
+  }finally{
+    area.remove();
+  }
 }
 
 isiPilihanTanggal();
