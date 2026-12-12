@@ -20,6 +20,7 @@
     <button type="button" class="tab-btn" id="tabBtnTagihan" onclick="pilihTab('tagihan')">Total Tagihan</button>
     <button type="button" class="tab-btn" id="tabBtnTerangBulan" onclick="pilihTab('terangBulan')">Total Tagihan Terang Bulan</button>
     <button type="button" class="tab-btn" id="tabBtnGorengan" onclick="pilihTab('gorengan')">Total Tagihan Gorengan</button>
+    <button type="button" class="tab-btn" id="tabBtnPilihan" onclick="pilihTab('pilihan')">Laporan Pilihan</button>
   </nav>
   <div class="controls">
     <label for="pilihBulan">Bulan</label><select id="pilihBulan"></select>
@@ -32,6 +33,20 @@
   <main id="panelTagihan" style="display:none"><div id="hasilTagihan"></div></main>
   <main id="panelTerangBulan" style="display:none"><div id="hasilTerangBulan"></div></main>
   <main id="panelGorengan" style="display:none"><div id="hasilGorengan"></div></main>
+  <main id="panelPilihan" style="display:none">
+    <section class="section">
+      <h2>Buat Laporan dari Produk Pilihan</h2>
+      <p style="color:#64748b">Pilih satu atau beberapa produk dari Master Produk/Firebase. Produk bisa digabung bebas, misalnya Terang Bulan bersama Gorengan.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+        <button class="tab-btn" type="button" onclick="pilihSemuaProduk(true)">Pilih Semua</button>
+        <button class="tab-btn" type="button" onclick="pilihSemuaProduk(false)">Hapus Pilihan</button>
+        <button class="tab-btn active" type="button" onclick="buatLaporanPilihan()">Buat Laporan</button>
+      </div>
+      <div id="daftarProdukPilihan" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px"></div>
+      <div id="statusPilihan" class="status">Memuat daftar produk...</div>
+    </section>
+    <div id="hasilPilihan"></div>
+  </main>
   <div class="foot">Sumber data: Firebase Realtime Database (jajan_pabrik dan items_pabrik). Tabel Masuk dan Sisa/Retur ditampilkan terpisah.</div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -57,7 +72,8 @@ const TAB_PANELS = {
   laporan: ['panelLaporan','tabBtnLaporan'],
   tagihan: ['panelTagihan','tabBtnTagihan'],
   terangBulan: ['panelTerangBulan','tabBtnTerangBulan'],
-  gorengan: ['panelGorengan','tabBtnGorengan']
+  gorengan: ['panelGorengan','tabBtnGorengan'],
+  pilihan: ['panelPilihan','tabBtnPilihan']
 };
 function pilihTab(tab){
   Object.entries(TAB_PANELS).forEach(([nama, ids])=>{
@@ -66,6 +82,9 @@ function pilihTab(tab){
   });
 }
 const elStatus = document.getElementById('status');
+let rekapSemuaProduk = {};
+let namaSemuaProduk = [];
+const produkTerpilih = new Set();
 
 function normal(v){ return String(v || '').trim().toLowerCase().replace(/\s+/g,' '); }
 function angka(v){ const n = Number(v); return Number.isFinite(n) ? n : 0; }
@@ -186,6 +205,55 @@ function buatLaporanVendor(judul, rekap, jumlahHari, bulan, tahun){
     </section>`;
 }
 
+function renderPilihanProduk(){
+  const wadah = document.getElementById('daftarProdukPilihan');
+  if(!namaSemuaProduk.length){
+    wadah.innerHTML = '<div class="empty">Belum ada daftar produk dari Firebase.</div>';
+    return;
+  }
+  wadah.innerHTML = namaSemuaProduk.map(nama=>{
+    const key = normal(nama);
+    const checked = produkTerpilih.has(key) ? 'checked' : '';
+    return `<label style="display:flex;align-items:center;gap:9px;padding:10px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;font-size:14px">
+      <input type="checkbox" value="${escapeHtml(key)}" ${checked} onchange="ubahPilihanProduk(this)" style="width:17px;height:17px">
+      <span>${escapeHtml(nama)}</span>
+    </label>`;
+  }).join('');
+  document.getElementById('statusPilihan').textContent = `${namaSemuaProduk.length} produk tersedia · ${produkTerpilih.size} produk dipilih.`;
+}
+function ubahPilihanProduk(input){
+  if(input.checked) produkTerpilih.add(input.value);
+  else produkTerpilih.delete(input.value);
+  document.getElementById('statusPilihan').textContent = `${namaSemuaProduk.length} produk tersedia · ${produkTerpilih.size} produk dipilih.`;
+}
+function pilihSemuaProduk(aktif){
+  produkTerpilih.clear();
+  if(aktif) namaSemuaProduk.forEach(n=>produkTerpilih.add(normal(n)));
+  renderPilihanProduk();
+}
+function buatLaporanPilihan(){
+  const daftar = namaSemuaProduk.filter(n=>produkTerpilih.has(normal(n)));
+  const hasil = document.getElementById('hasilPilihan');
+  if(!daftar.length){
+    hasil.innerHTML = '<section class="section empty">Pilih minimal satu produk terlebih dahulu.</section>';
+    return;
+  }
+  const jumlahHari = new Date(Number(elTahun.value),Number(elBulan.value),0).getDate();
+  const masuk = {}, retur = {};
+  daftar.forEach(n=>{
+    const key=normal(n), data=rekapSemuaProduk[key] || {masuk:{},retur:{}};
+    masuk[key]=data.masuk;
+    retur[key]=data.retur;
+  });
+  const judul = 'Laporan Pilihan Produk';
+  hasil.innerHTML = `<section class="section"><h2>${judul}</h2>
+    <p style="color:#64748b;margin-top:-4px">${NAMA_BULAN[Number(elBulan.value)-1]} ${elTahun.value} · ${daftar.length} produk dipilih</p>
+    <p><b>Produk:</b> ${daftar.map(escapeHtml).join(', ')}</p>
+    ${buatTabel('Tabel Masuk',daftar,masuk,jumlahHari,'masuk')}
+    ${buatTabel('Tabel Retur',daftar,retur,jumlahHari,'retur')}
+    ${buatTabelTotal(daftar,masuk,retur,jumlahHari)}
+  </section>`;
+}
 function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 async function muatLaporan(){
@@ -218,6 +286,7 @@ async function muatLaporan(){
     const itemAktif = {ikhwan:new Set(),akhwat:new Set()};
     const rekapTagihan = {ikhwan:{},akhwat:{}};
     const rekapVendor = {terangBulan:{},gorengan:{}};
+    const rekapSemua = {};
     const namaMasterMap = {};
     namaMaster.forEach(n=>{ namaMasterMap[normal(n)] = n; });
     let jumlahBaris = 0;
@@ -236,6 +305,9 @@ async function muatLaporan(){
         const retur = jumlahItem(d,item,'retur');
         if(masuk<=0 && retur<=0) return;
         const key = normal(nama);
+        if(!rekapSemua[key]) rekapSemua[key] = {nama:namaMasterMap[key] || nama,masuk:{},retur:{}};
+        rekapSemua[key].masuk[hari] = angka(rekapSemua[key].masuk[hari]) + masuk;
+        rekapSemua[key].retur[hari] = angka(rekapSemua[key].retur[hari]) + retur;
         const vendor = kategoriVendor(nama);
         if(vendor){
           if(!rekapVendor[vendor][key]) rekapVendor[vendor][key] = {nama:namaMasterMap[key] || nama,masuk:{},retur:{}};
@@ -256,6 +328,14 @@ async function muatLaporan(){
         jumlahBaris++;
       });
     });
+    // Daftar pilihan berasal dari Master Produk dan transaksi Firebase.
+    rekapSemuaProduk = rekapSemua;
+    const gabunganNama = new Map();
+    namaMaster.forEach(n=>gabunganNama.set(normal(n),n));
+    Object.values(rekapSemua).forEach(x=>gabunganNama.set(normal(x.nama),x.nama));
+    namaSemuaProduk = Array.from(gabunganNama.values()).sort((a,b)=>a.localeCompare(b,'id'));
+    renderPilihanProduk();
+    document.getElementById('hasilPilihan').innerHTML = '';
     // Produk hanya dimunculkan jika ada transaksi masuk atau retur pada bulan terpilih.
     const susunNama = tempat => {
       const aktif = itemAktif[tempat];
@@ -321,7 +401,8 @@ async function jadikanGambarDanKirim(){
     panelLaporan:'Laporan Bulanan Produk Mas Fahmi',
     panelTagihan:'Total Tagihan Produk Mas Fahmi',
     panelTerangBulan:'Laporan Khusus Terang Bulan',
-    panelGorengan:'Laporan Khusus Gorengan (Gorengan & Donat)'
+    panelGorengan:'Laporan Khusus Gorengan (Gorengan & Donat)',
+    panelPilihan:'Laporan Pilihan Produk'
   })[activePanel.id] || 'Laporan Produk Mas Fahmi';
 
   area.innerHTML = `
