@@ -15,7 +15,12 @@
     <h1>Laporan Bulanan Produk Mas Fahmi</h1>
     <p>Rekap jumlah produk masuk dan sisa/retur per tanggal untuk Maqshof Ikhwan dan Maqshof Akhwat.</p>
   </header>
-  <nav class="tabbar"><button type="button" class="tab-btn active" id="tabBtnLaporan" onclick="pilihTab('laporan')">Laporan Bulanan</button><button type="button" class="tab-btn" id="tabBtnTagihan" onclick="pilihTab('tagihan')">Total Tagihan</button></nav>
+  <nav class="tabbar">
+    <button type="button" class="tab-btn active" id="tabBtnLaporan" onclick="pilihTab('laporan')">Laporan Bulanan</button>
+    <button type="button" class="tab-btn" id="tabBtnTagihan" onclick="pilihTab('tagihan')">Total Tagihan</button>
+    <button type="button" class="tab-btn" id="tabBtnTerangBulan" onclick="pilihTab('terangBulan')">Total Tagihan Terang Bulan</button>
+    <button type="button" class="tab-btn" id="tabBtnGorengan" onclick="pilihTab('gorengan')">Total Tagihan Gorengan</button>
+  </nav>
   <div class="controls">
     <label for="pilihBulan">Bulan</label><select id="pilihBulan"></select>
     <label for="pilihTahun">Tahun</label><select id="pilihTahun"></select>
@@ -25,6 +30,8 @@
   <div id="status" class="status">Menghubungkan ke Firebase...</div>
   <main id="panelLaporan"><div id="hasil"></div></main>
   <main id="panelTagihan" style="display:none"><div id="hasilTagihan"></div></main>
+  <main id="panelTerangBulan" style="display:none"><div id="hasilTerangBulan"></div></main>
+  <main id="panelGorengan" style="display:none"><div id="hasilGorengan"></div></main>
   <div class="foot">Sumber data: Firebase Realtime Database (jajan_pabrik dan items_pabrik). Tabel Masuk dan Sisa/Retur ditampilkan terpisah.</div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -43,13 +50,20 @@ const elBulan = document.getElementById('pilihBulan');
 const elTahun = document.getElementById('pilihTahun');
 const elHasil = document.getElementById('hasil');
 const elTagihan = document.getElementById('hasilTagihan');
+const elTerangBulan = document.getElementById('hasilTerangBulan');
+const elGorengan = document.getElementById('hasilGorengan');
 let dataTagihanBulanIni = null;
+const TAB_PANELS = {
+  laporan: ['panelLaporan','tabBtnLaporan'],
+  tagihan: ['panelTagihan','tabBtnTagihan'],
+  terangBulan: ['panelTerangBulan','tabBtnTerangBulan'],
+  gorengan: ['panelGorengan','tabBtnGorengan']
+};
 function pilihTab(tab){
-  const laporan = tab === 'laporan';
-  document.getElementById('panelLaporan').style.display = laporan ? 'block' : 'none';
-  document.getElementById('panelTagihan').style.display = laporan ? 'none' : 'block';
-  document.getElementById('tabBtnLaporan').classList.toggle('active',laporan);
-  document.getElementById('tabBtnTagihan').classList.toggle('active',!laporan);
+  Object.entries(TAB_PANELS).forEach(([nama, ids])=>{
+    document.getElementById(ids[0]).style.display = nama === tab ? 'block' : 'none';
+    document.getElementById(ids[1]).classList.toggle('active', nama === tab);
+  });
 }
 const elStatus = document.getElementById('status');
 
@@ -146,6 +160,32 @@ function renderTagihan(rekapTagihan, hargaMap, bulan, tahun){
   elTagihan.innerHTML = html;
 }
 
+function kategoriVendor(nama){
+  const n = normal(nama).replace(/[\s_-]+/g,'');
+  if(n.includes('terangbulan')) return 'terangBulan';
+  if(n.includes('gorengan') || n.includes('donat') || n.includes('donut')) return 'gorengan';
+  return '';
+}
+function buatLaporanVendor(judul, rekap, jumlahHari, bulan, tahun){
+  // Gunakan nama produk asli (huruf besar/kecil dari Master Produk),
+  // bukan key normalisasi yang memang dibuat huruf kecil untuk pencocokan.
+  const daftar = Object.values(rekap).map(x=>x.nama).sort((a,b)=>a.localeCompare(b,'id'));
+  const masuk = {}, retur = {};
+  daftar.forEach(nama=>{
+    const key = normal(nama);
+    masuk[key] = rekap[key].masuk;
+    retur[key] = rekap[key].retur;
+  });
+  return `
+    <section class="section">
+      <h2>${judul}</h2>
+      <p style="color:#64748b;margin-top:-4px">${NAMA_BULAN[bulan-1]} ${tahun} · Rekap khusus vendor · Tanpa harga</p>
+      ${buatTabel('Tabel Masuk',daftar,masuk,jumlahHari,'masuk')}
+      ${buatTabel('Tabel Retur',daftar,retur,jumlahHari,'retur')}
+      ${buatTabelTotal(daftar,masuk,retur,jumlahHari)}
+    </section>`;
+}
+
 function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 async function muatLaporan(){
@@ -177,6 +217,9 @@ async function muatLaporan(){
     };
     const itemAktif = {ikhwan:new Set(),akhwat:new Set()};
     const rekapTagihan = {ikhwan:{},akhwat:{}};
+    const rekapVendor = {terangBulan:{},gorengan:{}};
+    const namaMasterMap = {};
+    namaMaster.forEach(n=>{ namaMasterMap[normal(n)] = n; });
     let jumlahBaris = 0;
     if(snapTransaksi.exists()) snapTransaksi.forEach(c=>{
       const d = c.val() || {};
@@ -193,6 +236,12 @@ async function muatLaporan(){
         const retur = jumlahItem(d,item,'retur');
         if(masuk<=0 && retur<=0) return;
         const key = normal(nama);
+        const vendor = kategoriVendor(nama);
+        if(vendor){
+          if(!rekapVendor[vendor][key]) rekapVendor[vendor][key] = {nama:namaMasterMap[key] || nama,masuk:{},retur:{}};
+          rekapVendor[vendor][key].masuk[hari] = angka(rekapVendor[vendor][key].masuk[hari]) + masuk;
+          rekapVendor[vendor][key].retur[hari] = angka(rekapVendor[vendor][key].retur[hari]) + retur;
+        }
         if(!rekapTagihan[tempat][key]) rekapTagihan[tempat][key] = {nama,masuk:0,retur:0,harga:angka(item.harga)||hargaMap[key]||0};
         rekapTagihan[tempat][key].masuk += masuk;
         rekapTagihan[tempat][key].retur += retur;
@@ -226,6 +275,8 @@ async function muatLaporan(){
     };
     elHasil.innerHTML = renderMaqshof('Maqshof Ikhwan','ikhwan') + renderMaqshof('Maqshof Akhwat','akhwat');
     renderTagihan(rekapTagihan,hargaMap,bulan,tahun);
+    elTerangBulan.innerHTML = buatLaporanVendor('Laporan Khusus Terang Bulan',rekapVendor.terangBulan,jumlahHari,bulan,tahun);
+    elGorengan.innerHTML = buatLaporanVendor('Laporan Khusus Gorengan (Gorengan & Donat)',rekapVendor.gorengan,jumlahHari,bulan,tahun);
     elStatus.textContent = `Data ${NAMA_BULAN[bulan-1]} ${tahun} berhasil dimuat. ${jumlahBaris} baris data produk ditemukan.`;
   }catch(err){
     console.error(err);
@@ -239,9 +290,9 @@ async function jadikanGambarDanKirim(){
     return;
   }
 
-  const activePanel = document.getElementById('panelTagihan').style.display !== 'none'
-    ? document.getElementById('panelTagihan')
-    : document.getElementById('panelLaporan');
+  const activePanel = Object.keys(TAB_PANELS)
+    .map(k=>document.getElementById(TAB_PANELS[k][0]))
+    .find(panel=>panel.style.display !== 'none') || document.getElementById('panelLaporan');
 
   if(!activePanel.children.length){
     alert('Muat laporan terlebih dahulu.');
@@ -250,9 +301,7 @@ async function jadikanGambarDanKirim(){
 
   const bulan = Number(elBulan.value), tahun = Number(elTahun.value);
   const isTagihan = activePanel.id === 'panelTagihan';
-
-  // Gunakan lebar kanvas tetap agar konten memenuhi gambar dan berada simetris.
-  // Laporan harian perlu bidang lebih lebar karena memiliki kolom tanggal 1-31.
+  const isVendor = activePanel.id === 'panelTerangBulan' || activePanel.id === 'panelGorengan';
   const exportWidth = isTagihan ? 1280 : 1900;
   const area = document.createElement('div');
   area.style.cssText = `
@@ -268,9 +317,12 @@ async function jadikanGambarDanKirim(){
     box-sizing:border-box;
   `;
 
-  const judulGambar = isTagihan
-    ? 'Total Tagihan Produk Mas Fahmi'
-    : 'Laporan Bulanan Produk Mas Fahmi';
+  const judulGambar = ({
+    panelLaporan:'Laporan Bulanan Produk Mas Fahmi',
+    panelTagihan:'Total Tagihan Produk Mas Fahmi',
+    panelTerangBulan:'Laporan Khusus Terang Bulan',
+    panelGorengan:'Laporan Khusus Gorengan (Gorengan & Donat)'
+  })[activePanel.id] || 'Laporan Produk Mas Fahmi';
 
   area.innerHTML = `
     <div style="
