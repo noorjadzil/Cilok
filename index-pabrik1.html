@@ -402,8 +402,9 @@ btnPagi.classList.remove('active');btnMalam.classList.remove('active');
 (v==='Pagi'?btnPagi:btnMalam).classList.add('active');
 }
 function setTempat(v){
-document.getElementById('tempat').value='Akhwat';
-btnAkhwat.classList.add('active');
+  document.getElementById('tempat').value='Akhwat';
+  const btnAkhwat=document.getElementById('btnAkhwat');
+  if(btnAkhwat) btnAkhwat.classList.add('active');
 }
 
 function setJenis(jenis){
@@ -562,64 +563,84 @@ function hapusMasterPabrik(key,nama){
     .catch(err=>alert("Gagal menghapus produk: "+err.message));
 }
 
-function loadItems(){
-  let container=document.getElementById("dynamicItems");
-  container.innerHTML="Loading item Firebase...";
+async function loadItems(){
+  const container=document.getElementById("dynamicItems");
+  if(container) container.innerHTML='<div class="info">Memuat item Firebase...</div>';
 
-  db.ref("items_pabrik").once("value",snap=>{
-    let dataItems = [];
-    masterItemMap = {};
+  try{
+    const snap=await db.ref("items_pabrik").once("value");
+    const dataItems=[];
+    masterItemMap={};
 
     snap.forEach(c=>{
-      let data = c.val();
-      let nama = getNamaItemMaster(data);
-      let urutan = (typeof data === "object" && data !== null) ? Number(data.urutan || 9999) : 9999;
-      let kelompok = getKelompokItemMaster(data, nama);
+      const data=c.val() || {};
+      const nama=String(getNamaItemMaster(data) || "").trim();
+      if(!nama) return;
 
-      masterItemMap[normalNama(nama)] = {
-        key:c.key,
-        nama:nama,
-        harga:(typeof data === "object" && data !== null) ? Number(data.harga || 0) : 0,
-        urutan:urutan,
-        kelompok:kelompok
+      const urutan=(typeof data==="object" && data!==null)
+        ? Number(data.urutan || 9999) : 9999;
+      const kelompok=getKelompokItemMaster(data,nama);
+      const harga=(typeof data==="object" && data!==null)
+        ? Number(data.harga || 0) : 0;
+
+      // Simpan berdasarkan nama normal untuk pemeriksaan duplikat/WA-only.
+      masterItemMap[normalNama(nama)]={
+        key:c.key,nama:nama,harga:harga,urutan:urutan,kelompok:kelompok
       };
 
-      // Bagian lama hanya untuk Cilok/Tahu/Batagor/dll.
-      // Item khusus seperti Mie Ayam, Bakso, Terang Bulan, Es, Snack tidak ditampilkan di sini.
-      // Ini mencegah Mie Ayam masuk kelompok Cilok.
-      const itemMaklor=["maklor","brownies kukus","corndog","dimsum"];
-      if(!kelompok && !itemMaklor.includes(normalNama(nama))){
-        dataItems.push({key:c.key,nama:nama,urutan:urutan});
-      }
+      // Semua produk master ditampilkan. Jangan sembunyikan produk hanya
+      // karena memiliki kategori/kelompok yang tersimpan di Firebase.
+      dataItems.push({key:c.key,nama:nama,urutan:urutan});
     });
 
-    dataItems.sort((a,b)=>a.urutan-b.urutan);
+    dataItems.sort((a,b)=>a.urutan-b.urutan || a.nama.localeCompare(b.nama,"id"));
+
     renderMasterPabrik();
-    container.innerHTML="";
 
-    dataItems.forEach(item=>{
-      let div=document.createElement("div");
-      div.className="row";
-      div.setAttribute("data-key", item.key);
-      div.setAttribute("data-nama", item.nama);
-      div.innerHTML=`
-        <span class="drag-handle">☰</span>
-        <span class="item-name">${item.nama}</span>
-        <input type="number" data-nama="${item.nama}" placeholder="0">
-      `;
-      container.appendChild(div);
-    });
+    if(container){
+      container.innerHTML="";
+      dataItems.forEach(item=>{
+        const div=document.createElement("div");
+        div.className="row";
+        div.setAttribute("data-key",item.key);
+        div.setAttribute("data-nama",item.nama);
 
-    aktifkanGeserItem();
-    renderItemKhususFirebase();
+        const handle=document.createElement("span");
+        handle.className="drag-handle";
+        handle.textContent="☰";
+
+        const name=document.createElement("span");
+        name.className="item-name";
+        name.textContent=item.nama;
+
+        const qty=document.createElement("input");
+        qty.type="number";
+        qty.min="0";
+        qty.placeholder="0";
+        qty.dataset.nama=item.nama;
+
+        div.append(handle,name,qty);
+        container.appendChild(div);
+      });
+      aktifkanGeserItem();
+    }
+
+    // Dropdown selalu dibangun dari seluruh data master terbaru.
     loadDropdownItems();
 
-    // Setelah master Firebase terbaca, bersihkan WA-only dari item yang sudah masuk Firebase/kelompok.
+    // Fungsi tambahan hanya dijalankan jika elemen terkait memang tersedia.
+    renderItemKhususFirebase();
     renderWAOnlyItems();
     renderSettingWAOnly();
-  });
+  }catch(err){
+    console.error("Gagal memuat master produk pabrik:",err);
+    if(container){
+      container.innerHTML='<div class="info" style="color:#dc2626">Gagal memuat produk. Periksa koneksi internet lalu muat ulang halaman.</div>';
+    }
+    const box=document.getElementById("daftarMasterPabrik");
+    if(box) box.innerHTML='<div class="info" style="color:#dc2626">Master produk gagal dimuat.</div>';
+  }
 }
-
 
 function renderMaklorItems(){
  let box=document.getElementById("dynamicMaklor");
@@ -651,21 +672,26 @@ function simpanUrutanItem(){
 }
 
 function loadDropdownItems(){
-  let slot1=document.getElementById("slot1");
-  let slot2=document.getElementById("slot2");
+  const slot1=document.getElementById("slot1");
+  const slot2=document.getElementById("slot2");
   if(!slot1 || !slot2) return;
-  slot1.innerHTML='<option value="">-- Pilih item Firebase --</option>';
-  slot2.innerHTML='<option value="">-- Pilih item Firebase --</option>';
 
-  let dataItems = Object.values(masterItemMap).filter(item => !item.kelompok);
-  dataItems.sort((a,b)=>a.urutan-b.urutan);
+  const previous1=slot1.value;
+  const previous2=slot2.value;
+  const daftar=Object.values(masterItemMap || {})
+    .filter(item=>item && String(item.nama || "").trim())
+    .sort((a,b)=>a.urutan-b.urutan || a.nama.localeCompare(b.nama,"id"));
 
-  dataItems.forEach(item=>{
-    let opt=document.createElement("option");
-    opt.value=item.nama;
-    opt.textContent=item.nama;
-    slot1.appendChild(opt.cloneNode(true));
-    slot2.appendChild(opt.cloneNode(true));
+  [slot1,slot2].forEach((select,index)=>{
+    select.innerHTML='<option value="">-- Pilih item Firebase --</option>';
+    daftar.forEach(item=>{
+      const opt=document.createElement("option");
+      opt.value=item.nama;
+      opt.textContent=item.nama;
+      select.appendChild(opt);
+    });
+    const previous=index===0 ? previous1 : previous2;
+    if(previous && daftar.some(item=>item.nama===previous)) select.value=previous;
   });
 }
 
@@ -752,6 +778,7 @@ function renderItemKhususFirebase(){
 
 function renderKelompokKhusus(targetId, items, kategori){
   let box = document.getElementById(targetId);
+  if(!box) return;
   box.innerHTML = "";
 
   items.forEach(nama=>{
@@ -787,6 +814,7 @@ function renderWAOnlyItems(){
   let nilaiLama = ambilNilaiWAOnlySekarang();
 
   let box = document.getElementById("waOnlyItemsBox");
+  if(!box) return;
   box.innerHTML = "";
 
   getWAOnlyItems().forEach(item=>{
@@ -813,6 +841,7 @@ function renderWAOnlyItems(){
 
 function renderSettingWAOnly(){
   let box = document.getElementById("settingWAOnlyBox");
+  if(!box) return;
   box.innerHTML = "";
   getWAOnlyItems().forEach((item,index)=>{
     let div = document.createElement("div");
