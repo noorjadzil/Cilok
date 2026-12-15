@@ -580,45 +580,22 @@ arr.reverse();
 
 arr.forEach(d=>{
 
-const vendorMap={
-'Es atau Jus':['es teh','es jeruk','es blewah','es coklat','es cao','jus','jeruk','blewah','kedelai'],
-'Vendor Terang Bulan':['terang bulan'],
-'Vendor Mie Ayam':['mie ayam'],
-'Vendor Bakso':['bakso'],
-'Es atau Jus - Snack':['aneka snack','jajanan 3000']
-};
-let grup={};
-(d.items||[]).forEach(i=>{
- let nama=String(i.barang||'').toLowerCase();
- let kategori=String(i.kelompokLaporan||i.kategori||'').toLowerCase();
- let vendor='Es atau Jus';
+const waktuLabel = String(
+  d.waktuLaporan ||
+  (d.waktu && new Date(d.waktu).getHours() >= 15 ? "Malam" : "Pagi")
+);
 
- const isEsName=nama.startsWith('es ')||nama.startsWith('jus ')||nama.includes('jeruk')||nama.includes('blewah')||nama.includes('kedelai');
- if(kategori.includes('es')||kategori.includes('jus')||kategori.includes('minuman')||isEsName){
-   vendor='Es atau Jus';
- }else if(kategori.includes('mie ayam')){
-   vendor='Vendor Mie Ayam';
- }else if(kategori.includes('bakso')){
-   vendor='Vendor Bakso';
- }else if(kategori.includes('terang bulan')){
-   vendor='Vendor Terang Bulan';
- }else if(kategori.includes('es') || kategori.includes('jajanan 3000')){
-   vendor='Es atau Jus';
- }else{
-   for(const [v,list] of Object.entries(vendorMap)){
-     if(list.some(x=>nama.includes(x))){vendor=v;break;}
-   }
- }
- let baris=(i.masuk!==undefined||i.retur!==undefined)?
- `• ${i.barang} - Masuk: ${Number(i.masuk||0)}, Retur: ${Number(i.retur||0)}`:
- `• ${i.barang} (${Number(i.jumlah||0)})`;
- (grup[vendor]??=[]).push(baris);
+const barisItems = (d.items || []).map(i=>{
+  return (i.masuk !== undefined || i.retur !== undefined)
+    ? `• ${i.barang} - Masuk: ${Number(i.masuk || 0)}, Retur: ${Number(i.retur || 0)}`
+    : `• ${i.barang} (${Number(i.jumlah || 0)})`;
 });
-let items=Object.entries(grup).map(([v,arr])=>
-`<div style="margin:10px 0">
-<div style="background:#1e3a8a;color:#fff;padding:6px 10px;border-radius:8px;font-weight:900">${v}</div>
-<div style="padding:8px 10px">${arr.join('<br>')}</div>
-</div>`).join('');
+
+const items = `
+<div style="margin:10px 0">
+  <div style="background:#1e3a8a;color:#fff;padding:6px 10px;border-radius:8px;font-weight:900">${waktuLabel}</div>
+  <div style="padding:8px 10px">${barisItems.length ? barisItems.join('<br>') : 'Tidak ada item'}</div>
+</div>`;
 
 let div=document.createElement("div");
 div.className="laporan-card";
