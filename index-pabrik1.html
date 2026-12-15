@@ -268,11 +268,6 @@ hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}
       <label>Tanggal</label>
       <input type="date" id="tanggal">
 
-      <label>Waktu Laporan WA</label>
-<div class="jenis-box">
-<button type="button" id="btnPagi" class="active" onclick="setWaktu('Pagi')">Pagi</button>
-<button type="button" id="btnMalam" onclick="setWaktu('Malam')">Malam</button>
-</div>
 <input type="hidden" id="waktuLaporan" value="Pagi">
 
       <label>Jenis</label>
@@ -283,15 +278,15 @@ hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}
       <input type="hidden" id="jenis" value="Masuk">
 
       <label>Tempat</label>
-<div class="jenis-box">
-<button type="button" id="btnAkhwat" class="active" onclick="setTempat('Akhwat')">Akhwat</button>
-</div>
-<input type="hidden" id="tempat" value="Akhwat">
+      <div class="jenis-box">
+        <button type="button" id="btnAkhwat" class="active">AKHWAT</button>
+      </div>
+      <input type="hidden" id="tempat" value="Akhwat">
 
       
 <div id="firebase">
-<h3>Item Firebase</h3>
-      <span class="badge">Masuk Firebase + WhatsApp</span>
+<h3>Item Laporan Pagi</h3>
+      <span class="badge">Pagi — Masuk Firebase + WhatsApp</span>
       <div class="info">Contoh: Tahu, Batagor, dan item dari database Firebase. Item ini akan tersimpan ke laporan Firebase.</div>
       <div id="dynamicItems"></div>
 
@@ -305,6 +300,23 @@ hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}
         <input type="number" id="slot2_jumlah" placeholder="0">
       </div>
 
+      <button type="button" class="gray" id="btnBukaMalam" onclick="toggleLaporanMalam()">＋ Tambah Laporan Malam</button>
+
+      <div id="panelLaporanMalam" style="display:none;margin-top:14px;padding:12px;border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff">
+        <h3 style="margin-top:0;border-top:0;padding-top:0">Item Laporan Malam</h3>
+        <span class="badge">Malam — isi terpisah dari laporan Pagi</span>
+        <div class="info">Masukkan jumlah produk untuk laporan malam. Data Pagi tidak akan tertimpa.</div>
+        <div id="dynamicItemsMalam"></div>
+        <div class="row">
+          <select id="slot1Malam"><option value="">-- Pilih item Firebase --</option></select>
+          <input type="number" id="slot1Malam_jumlah" placeholder="0">
+        </div>
+        <div class="row">
+          <select id="slot2Malam"><option value="">-- Pilih item Firebase --</option></select>
+          <input type="number" id="slot2Malam_jumlah" placeholder="0">
+        </div>
+        <button type="button" class="red" onclick="tutupLaporanMalam()">Tutup Bagian Malam</button>
+      </div>
 
       </div>
 
@@ -402,9 +414,11 @@ btnPagi.classList.remove('active');btnMalam.classList.remove('active');
 (v==='Pagi'?btnPagi:btnMalam).classList.add('active');
 }
 function setTempat(v){
-  document.getElementById('tempat').value='Akhwat';
-  const btnAkhwat=document.getElementById('btnAkhwat');
-  if(btnAkhwat) btnAkhwat.classList.add('active');
+  document.getElementById('tempat').value = v;
+  const btnIkhwan = document.getElementById('btnIkhwan');
+  const btnAkhwat = document.getElementById('btnAkhwat');
+  if(btnIkhwan) btnIkhwan.classList.toggle('active', v === 'Ikhwan');
+  if(btnAkhwat) btnAkhwat.classList.toggle('active', v === 'Akhwat');
 }
 
 function setJenis(jenis){
@@ -623,6 +637,7 @@ async function loadItems(){
         container.appendChild(div);
       });
       aktifkanGeserItem();
+      renderItemsMalam(dataItems);
     }
 
     // Dropdown selalu dibangun dari seluruh data master terbaru.
@@ -640,6 +655,48 @@ async function loadItems(){
     const box=document.getElementById("daftarMasterPabrik");
     if(box) box.innerHTML='<div class="info" style="color:#dc2626">Master produk gagal dimuat.</div>';
   }
+}
+
+function renderItemsMalam(dataItems){
+  const container=document.getElementById("dynamicItemsMalam");
+  if(!container) return;
+  container.innerHTML="";
+  (dataItems || []).forEach(item=>{
+    const div=document.createElement("div");
+    div.className="row";
+    div.setAttribute("data-key",item.key);
+    div.setAttribute("data-nama",item.nama);
+
+    const name=document.createElement("span");
+    name.className="item-name";
+    name.textContent=item.nama;
+
+    const qty=document.createElement("input");
+    qty.type="number";
+    qty.min="0";
+    qty.placeholder="0";
+    qty.dataset.nama=item.nama;
+    qty.className="jumlahProdukMalam";
+
+    div.append(name,qty);
+    container.appendChild(div);
+  });
+}
+
+function toggleLaporanMalam(){
+  const panel=document.getElementById("panelLaporanMalam");
+  const button=document.getElementById("btnBukaMalam");
+  if(!panel || !button) return;
+  panel.style.display="block";
+  button.style.display="none";
+}
+
+function tutupLaporanMalam(){
+  const panel=document.getElementById("panelLaporanMalam");
+  const button=document.getElementById("btnBukaMalam");
+  if(!panel || !button) return;
+  panel.style.display="none";
+  button.style.display="block";
 }
 
 function renderMaklorItems(){
@@ -672,17 +729,19 @@ function simpanUrutanItem(){
 }
 
 function loadDropdownItems(){
-  const slot1=document.getElementById("slot1");
-  const slot2=document.getElementById("slot2");
-  if(!slot1 || !slot2) return;
+  const selects=[
+    document.getElementById("slot1"),
+    document.getElementById("slot2"),
+    document.getElementById("slot1Malam"),
+    document.getElementById("slot2Malam")
+  ].filter(Boolean);
 
-  const previous1=slot1.value;
-  const previous2=slot2.value;
+  const previousValues=selects.map(select=>select.value);
   const daftar=Object.values(masterItemMap || {})
     .filter(item=>item && String(item.nama || "").trim())
     .sort((a,b)=>a.urutan-b.urutan || a.nama.localeCompare(b.nama,"id"));
 
-  [slot1,slot2].forEach((select,index)=>{
+  selects.forEach((select,index)=>{
     select.innerHTML='<option value="">-- Pilih item Firebase --</option>';
     daftar.forEach(item=>{
       const opt=document.createElement("option");
@@ -690,7 +749,7 @@ function loadDropdownItems(){
       opt.textContent=item.nama;
       select.appendChild(opt);
     });
-    const previous=index===0 ? previous1 : previous2;
+    const previous=previousValues[index];
     if(previous && daftar.some(item=>item.nama===previous)) select.value=previous;
   });
 }
@@ -898,10 +957,12 @@ function resetItemWAOnly(){
   renderSettingWAOnly();
 }
 
-function ambilItemsFirebase(){
+function ambilItemsFirebase(waktu="Pagi"){
   let items=[];
+  const malam=waktu==="Malam";
+  const listSelector=malam ? "#dynamicItemsMalam input" : "#dynamicItems input";
 
-  document.querySelectorAll("#dynamicItems input").forEach(input=>{
+  document.querySelectorAll(listSelector).forEach(input=>{
     let val=input.value;
     if(val && Number(val) !== 0){
       items.push({barang:input.dataset.nama,jumlah:Number(val)});
@@ -909,15 +970,23 @@ function ambilItemsFirebase(){
   });
 
   function tambahSlot(idBarang,idJumlah){
-    let barang=document.getElementById(idBarang).value;
-    let jumlah=document.getElementById(idJumlah).value;
+    const barangEl=document.getElementById(idBarang);
+    const jumlahEl=document.getElementById(idJumlah);
+    if(!barangEl || !jumlahEl) return;
+    let barang=barangEl.value;
+    let jumlah=jumlahEl.value;
     if(barang && jumlah && Number(jumlah) !== 0){
       items.push({barang:barang,jumlah:Number(jumlah)});
     }
   }
 
-  tambahSlot("slot1","slot1_jumlah");
-  tambahSlot("slot2","slot2_jumlah");
+  if(malam){
+    tambahSlot("slot1Malam","slot1Malam_jumlah");
+    tambahSlot("slot2Malam","slot2Malam_jumlah");
+  }else{
+    tambahSlot("slot1","slot1_jumlah");
+    tambahSlot("slot2","slot2_jumlah");
+  }
   return items;
 }
 
@@ -945,93 +1014,131 @@ function ambilItemsWAOnly(){
   return items;
 }
 
-function buatTeksWA(itemsFirebase, itemsWAOnly){
-  let tempat = document.getElementById("tempat").value;
-  let tanggal = document.getElementById("tanggal").value;
-  let waktu = document.getElementById("waktuLaporan").value;
-  let jenis = document.getElementById("jenis").value;
-  let catatan = document.getElementById("catatan").value.trim();
+function buatTeksWA(itemsFirebase, itemsWAOnly, waktu="Pagi"){
+  const tempat = document.getElementById("tempat").value;
+  const tanggal = document.getElementById("tanggal").value;
+  const jenis = document.getElementById("jenis").value;
+  const catatan = document.getElementById("catatan").value.trim();
 
-  let teks = "";
-  teks += "Maqshof " + tempat + "\n";
-  teks += formatTanggal(tanggal) + " - " + waktu + "\n\n";
-  teks += jenis + " :\n\n";
+  const semuaItems = [...(itemsFirebase || []), ...(itemsWAOnly || [])];
+  const baris = [
+    "Maqshof " + tempat,
+    formatTanggal(tanggal) + " - " + waktu,
+    "",
+    jenis + " :",
+    ""
+  ];
 
-  itemsFirebase.forEach(i=>{
-    teks += `${i.barang} ${i.jumlah}\n`;
-  });
-
-  itemsWAOnly.forEach(i=>{
-    teks += `${i.barang} ${i.jumlah}\n`;
+  semuaItems.forEach(item => {
+    baris.push(item.barang + " " + item.jumlah);
   });
 
   if(catatan){
-    teks += `\nCatatan: ${catatan}\n`;
+    baris.push("");
+    baris.push("Catatan: " + catatan);
   }
 
-  return teks;
+  return baris.join("\n");
 }
 
 function buatPreviewWA(){
-  let itemsFirebase = ambilItemsFirebase().concat(ambilItemsKhususFirebase());
-  let itemsWAOnly = ambilItemsWAOnly();
-  laporanText = buatTeksWA(itemsFirebase, itemsWAOnly);
+  const pagi = ambilItemsFirebase("Pagi");
+  const malamAktif = document.getElementById("panelLaporanMalam").style.display !== "none";
+  const malam = malamAktif ? ambilItemsFirebase("Malam") : [];
+  const itemsWAOnly = ambilItemsWAOnly();
+
+  const bagian = [];
+  if(pagi.length > 0 || (!malamAktif && itemsWAOnly.length > 0)){
+    bagian.push(buatTeksWA(pagi, malamAktif ? [] : itemsWAOnly, "Pagi"));
+  }
+  if(malamAktif && (malam.length > 0 || itemsWAOnly.length > 0)){
+    bagian.push(buatTeksWA(malam, itemsWAOnly, "Malam"));
+  }
+
+  if(bagian.length === 0){
+    document.getElementById("previewWA").innerText = "Isi minimal satu item untuk laporan Pagi atau Malam.";
+    return;
+  }
+
+  laporanText = bagian.join("\n\n");
   document.getElementById("previewWA").innerText = laporanText;
 }
 
 async function kirim(){
-  let itemsFirebase = ambilItemsFirebase().concat(ambilItemsKhususFirebase());
-  let itemsWAOnly = ambilItemsWAOnly();
+  const tempat=document.getElementById("tempat").value;
+  const tanggal=document.getElementById("tanggal").value;
+  const jenis=document.getElementById("jenis").value;
+  const catatan=document.getElementById("catatan").value;
+  const pagi=ambilItemsFirebase("Pagi");
+  const malamAktif=document.getElementById("panelLaporanMalam").style.display!=="none";
+  const malam=malamAktif ? ambilItemsFirebase("Malam") : [];
+  const itemsWAOnly=ambilItemsWAOnly();
 
-  if(itemsFirebase.length === 0 && itemsWAOnly.length === 0){
-    alert("Isi minimal satu item dulu");
+  if(pagi.length===0 && malam.length===0 && itemsWAOnly.length===0){
+    alert("Isi minimal satu item untuk laporan Pagi atau Malam dulu.");
     return;
   }
 
-  let fotoBase64 = fotoBase64Final;
+  let fotoBase64=fotoBase64Final;
   if(!fotoBase64){
     let f=document.getElementById("foto").files[0];
     if(f) fotoBase64=await kompresGambar(f);
   }
 
-  let dataFirebase={
-    waktu:new Date().toISOString(),
-    tanggal:document.getElementById("tanggal").value,
-    tempat:document.getElementById("tempat").value,
-    jenis:document.getElementById("jenis").value,
-    items:itemsFirebase,
-    catatan:document.getElementById("catatan").value,
-    foto:fotoBase64
-  };
+  const laporan=[];
+  if(pagi.length>0){
+    laporan.push({waktuLaporan:"Pagi",items:pagi});
+  }
+  if(malam.length>0){
+    laporan.push({waktuLaporan:"Malam",items:malam});
+  }
 
-  // PENTING: hanya item Firebase yang disimpan ke Firebase.
-  // Item tambahan WA tidak dimasukkan ke dataFirebase.items.
-  if(itemsFirebase.length > 0){
+  for(const bagian of laporan){
+    const dataFirebase={
+      waktu:new Date().toISOString(),
+      waktuLaporan:bagian.waktuLaporan,
+      tanggal: tanggal,
+      tempat: tempat,
+      jenis: jenis,
+      items: bagian.items,
+      catatan: catatan,
+      foto: fotoBase64
+    };
     await db.ref("jajan_pabrik").push(dataFirebase);
   }
 
-  laporanText = buatTeksWA(itemsFirebase, itemsWAOnly);
-  document.getElementById("previewWA").innerText = laporanText;
+  const bagianWA=[];
+  if(pagi.length>0 || (laporan.length===0 && itemsWAOnly.length>0)){
+    bagianWA.push(buatTeksWA(pagi, laporan.length===0 ? itemsWAOnly : [], "Pagi"));
+  }
+  if(malam.length>0){
+    bagianWA.push(buatTeksWA(malam, itemsWAOnly, "Malam"));
+  }
+  if(bagianWA.length===0 && itemsWAOnly.length>0){
+    bagianWA.push(buatTeksWA([],itemsWAOnly,malamAktif ? "Malam" : "Pagi"));
+  }
 
+  laporanText=bagianWA.join("\n\n");
+  document.getElementById("previewWA").innerText=laporanText;
 
   if(navigator.share){
     try{
-      let shareData = {title:"Laporan Jajan Pabrik",text:laporanText};
+      let shareData={title:"Laporan Produk Mas Fahmi",text:laporanText};
       if(fotoBase64){
-        let fileFoto = dataURLtoFile(fotoBase64, "foto-jajan-pabrik.jpg");
-        if(navigator.canShare && navigator.canShare({ files: [fileFoto] })){
-          shareData.files = [fileFoto];
+        let fileFoto=dataURLtoFile(fotoBase64,"foto-jajan-pabrik.jpg");
+        if(navigator.canShare && navigator.canShare({files:[fileFoto]})){
+          shareData.files=[fileFoto];
         }
       }
       await navigator.share(shareData);
     }catch(err){
-      console.log("Share dibatalkan", err);
+      console.log("Share dibatalkan",err);
     }
   }else{
     window.open(`https://wa.me/?text=${encodeURIComponent(laporanText)}`,"_blank");
   }
 
-  alert(itemsFirebase.length > 0 ? "Berhasil disimpan dan laporan WA dibuat" : "Laporan WA dibuat. Tidak ada item yang masuk Firebase");
+  alert("Laporan berhasil disimpan dan teks WhatsApp dibuat.");
   location.reload();
 }
 
