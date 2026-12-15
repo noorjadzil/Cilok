@@ -284,7 +284,8 @@ hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}
 
       <label>Tempat</label>
 <div class="jenis-box">
-<button type="button" id="btnIkhwan" class="active" onclick="setTempat('Ikhwan')">Ikhwan</button>
+<button type="button" id="btnIkhwan" class="active" onclick="setTempat('Ikhwan')">IKHWAN</button>
+<button type="button" id="btnAkhwat" onclick="setTempat('Akhwat')">AKHWAT</button>
 </div>
 <input type="hidden" id="tempat" value="Ikhwan">
 
@@ -402,9 +403,11 @@ btnPagi.classList.remove('active');btnMalam.classList.remove('active');
 (v==='Pagi'?btnPagi:btnMalam).classList.add('active');
 }
 function setTempat(v){
-  document.getElementById('tempat').value='Ikhwan';
-  const btnIkhwan=document.getElementById('btnIkhwan');
-  if(btnIkhwan) btnIkhwan.classList.add('active');
+  document.getElementById('tempat').value = v;
+  const btnIkhwan = document.getElementById('btnIkhwan');
+  const btnAkhwat = document.getElementById('btnAkhwat');
+  if(btnIkhwan) btnIkhwan.classList.toggle('active', v === 'Ikhwan');
+  if(btnAkhwat) btnAkhwat.classList.toggle('active', v === 'Akhwat');
 }
 
 function setJenis(jenis){
