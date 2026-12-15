@@ -1016,50 +1016,53 @@ function ambilItemsWAOnly(){
 }
 
 function buatTeksWA(itemsFirebase, itemsWAOnly, waktu="Pagi"){
-  let lugar = document.getElementById("tempat").value;
-  let tanggal = document.getElementById("tanggal").value;
-  let jenis = document.getElementById("jenis").value;
-  let catatan = document.getElementById("catatan").value.trim();
+  const tempat = document.getElementById("tempat").value;
+  const tanggal = document.getElementById("tanggal").value;
+  const jenis = document.getElementById("jenis").value;
+  const catatan = document.getElementById("catatan").value.trim();
 
-  let teks = "";
-  teks += "Produk Mas Fahmi - " + lugar + "\\n";
-  teks += formatTanggal(tanggal) + " - " + waktu + "\\n\\n";
-  teks += jenis + " :\\n\\n";
+  const semuaItems = [...(itemsFirebase || []), ...(itemsWAOnly || [])];
+  const baris = [
+    "Maqshof " + tempat,
+    formatTanggal(tanggal) + " - " + waktu,
+    "",
+    jenis + " :",
+    ""
+  ];
 
-  itemsFirebase.forEach(i=>{
-    teks += `${i.barang} ${i.jumlah}\\n`;
-  });
-
-  itemsWAOnly.forEach(i=>{
-    teks += `${i.barang} ${i.jumlah}\\n`;
+  semuaItems.forEach(item => {
+    baris.push(item.barang + " " + item.jumlah);
   });
 
   if(catatan){
-    teks += `\\nCatatan: ${catatan}\\n`;
+    baris.push("");
+    baris.push("Catatan: " + catatan);
   }
 
-  return teks;
+  return baris.join("\n");
 }
 
 function buatPreviewWA(){
-  const pagi=ambilItemsFirebase("Pagi");
-  const malamAktif=document.getElementById("panelLaporanMalam").style.display!=="none";
-  const malam=malamAktif ? ambilItemsFirebase("Malam") : [];
-  const itemsWAOnly=ambilItemsWAOnly();
+  const pagi = ambilItemsFirebase("Pagi");
+  const malamAktif = document.getElementById("panelLaporanMalam").style.display !== "none";
+  const malam = malamAktif ? ambilItemsFirebase("Malam") : [];
+  const itemsWAOnly = ambilItemsWAOnly();
 
-  let bagian=[];
-  if(pagi.length>0 || (!malamAktif && itemsWAOnly.length>0)){
+  const bagian = [];
+  if(pagi.length > 0 || (!malamAktif && itemsWAOnly.length > 0)){
     bagian.push(buatTeksWA(pagi, malamAktif ? [] : itemsWAOnly, "Pagi"));
   }
-  if(malamAktif && (malam.length>0 || itemsWAOnly.length>0)){
+  if(malamAktif && (malam.length > 0 || itemsWAOnly.length > 0)){
     bagian.push(buatTeksWA(malam, itemsWAOnly, "Malam"));
   }
-  if(bagian.length===0){
-    document.getElementById("previewWA").innerText="Isi minimal satu item untuk laporan Pagi atau Malam.";
+
+  if(bagian.length === 0){
+    document.getElementById("previewWA").innerText = "Isi minimal satu item untuk laporan Pagi atau Malam.";
     return;
   }
-  laporanText=bagian.join("\\n--------------------\\n\\n");
-  document.getElementById("previewWA").innerText=laporanText;
+
+  laporanText = bagian.join("\n\n");
+  document.getElementById("previewWA").innerText = laporanText;
 }
 
 async function kirim(){
@@ -1116,7 +1119,7 @@ async function kirim(){
     bagianWA.push(buatTeksWA([],itemsWAOnly,malamAktif ? "Malam" : "Pagi"));
   }
 
-  laporanText=bagianWA.join("\\n--------------------\\n\\n");
+  laporanText=bagianWA.join("\n\n");
   document.getElementById("previewWA").innerText=laporanText;
 
   if(navigator.share){
