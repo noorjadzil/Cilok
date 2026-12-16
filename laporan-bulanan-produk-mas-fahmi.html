@@ -27,6 +27,8 @@
     <label for="pilihTahun">Tahun</label><select id="pilihTahun"></select>
     <button id="btnMuat" type="button">Muat Ulang Data</button>
     <button id="btnGambar" type="button">📷 Jadikan Gambar & Kirim WA</button>
+    <button id="btnPDF" type="button" style="background:#dc2626">📄 PDF & Bagikan WA</button>
+    <button id="btnExcel" type="button" style="background:#15803d">📊 Excel & Bagikan WA</button>
   </div>
   <div id="status" class="status">Menghubungkan ke Firebase...</div>
   <main id="panelLaporan"><div id="hasil"></div></main>
@@ -52,6 +54,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 // Menggunakan database Firebase yang sama dengan aplikasi Produk Mas Fahmi.
 const firebaseConfig = {
@@ -529,9 +533,166 @@ async function jadikanGambarDanKirim(){
   }
 }
 
+
+function panelAktifUntukEkspor(){
+  return Object.keys(TAB_PANELS)
+    .map(k=>document.getElementById(TAB_PANELS[k][0]))
+    .find(panel=>panel.style.display !== 'none') || document.getElementById('panelLaporan');
+}
+
+function namaFileLaporan(extension){
+  const bulan = Number(elBulan.value), tahun = Number(elTahun.value);
+  const panel = panelAktifUntukEkspor();
+  const jenis = ({
+    panelLaporan:'laporan-bulanan',
+    panelTagihan:'total-tagihan',
+    panelTerangBulan:'terang-bulan',
+    panelGorengan:'gorengan-donat',
+    panelPilihan:'laporan-pilihan'
+  })[panel.id] || 'laporan-produk';
+  return `produk-mas-fahmi-${jenis}-${tahun}-${String(bulan).padStart(2,'0')}.${extension}`;
+}
+
+function judulPanelAktif(){
+  const panel = panelAktifUntukEkspor();
+  return ({
+    panelLaporan:'Laporan Bulanan Produk Mas Fahmi',
+    panelTagihan:'Total Tagihan Produk Mas Fahmi',
+    panelTerangBulan:'Laporan Khusus Terang Bulan',
+    panelGorengan:'Laporan Khusus Gorengan (Gorengan & Donat)',
+    panelPilihan:'Laporan Pilihan Produk'
+  })[panel.id] || 'Laporan Produk Mas Fahmi';
+}
+
+async function bagikanAtauUnduh(file, pesanSukses){
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    await navigator.share({
+      files:[file],
+      title:judulPanelAktif(),
+      text:`${judulPanelAktif()} - ${NAMA_BULAN[Number(elBulan.value)-1]} ${elTahun.value}`
+    });
+  }else{
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+    alert(pesanSukses);
+  }
+}
+
+async function jadikanPDFDanKirim(){
+  const activePanel = panelAktifUntukEkspor();
+  if(!activePanel.children.length){
+    alert('Muat laporan terlebih dahulu.');
+    return;
+  }
+  if(!window.html2pdf){
+    alert('Fitur PDF belum termuat. Periksa koneksi internet lalu coba lagi.');
+    return;
+  }
+
+  const bulan = Number(elBulan.value), tahun = Number(elTahun.value);
+  const area = document.createElement('div');
+  area.style.cssText = 'width:1100px;padding:28px;background:#f1f5f9;color:#172554;font-family:Arial,Helvetica,sans-serif;box-sizing:border-box;';
+  area.innerHTML = `
+    <div style="background:#1e3a8a;color:white;padding:22px;border-radius:12px;margin-bottom:18px;text-align:center">
+      <div style="font-size:25px;font-weight:bold">${judulPanelAktif()}</div>
+      <div style="font-size:16px;margin-top:7px">${NAMA_BULAN[bulan-1]} ${tahun}</div>
+    </div>`;
+  const clone = activePanel.cloneNode(true);
+  clone.style.cssText = 'display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important;';
+  clone.querySelectorAll('.table-scroll').forEach(el=>{
+    el.style.overflow='visible'; el.style.width='100%';
+  });
+  clone.querySelectorAll('table').forEach(table=>{
+    table.style.width='100%'; table.style.minWidth='0'; table.style.whiteSpace='normal';
+    table.style.fontSize='10px'; table.style.tableLayout='auto';
+  });
+  clone.querySelectorAll('th,td').forEach(cell=>{
+    cell.style.position='static'; cell.style.whiteSpace='normal';
+    cell.style.padding='6px 5px'; cell.style.fontSize='9px';
+  });
+  area.appendChild(clone);
+  document.body.appendChild(area);
+
+  try{
+    const blob = await html2pdf().set({
+      margin:8,
+      filename:namaFileLaporan('pdf'),
+      image:{type:'jpeg',quality:0.96},
+      html2canvas:{scale:2,useCORS:true,backgroundColor:'#f1f5f9'},
+      jsPDF:{unit:'mm',format:'a3',orientation:'landscape'}
+    }).from(area).outputPdf('blob');
+    const file = new File([blob],namaFileLaporan('pdf'),{type:'application/pdf'});
+    await bagikanAtauUnduh(file,'PDF berhasil dibuat dan diunduh. Silakan lampirkan ke WhatsApp.');
+  }catch(err){
+    if(err && err.name==='AbortError') return;
+    console.error(err);
+    alert('Gagal membuat/membagikan PDF: '+(err.message||err));
+  }finally{
+    area.remove();
+  }
+}
+
+async function jadikanExcelDanKirim(){
+  const activePanel = panelAktifUntukEkspor();
+  if(!activePanel.children.length){
+    alert('Muat laporan terlebih dahulu.');
+    return;
+  }
+  if(!window.XLSX){
+    alert('Fitur Excel belum termuat. Periksa koneksi internet lalu coba lagi.');
+    return;
+  }
+
+  try{
+    const wb = XLSX.utils.book_new();
+    const tables = Array.from(activePanel.querySelectorAll('table'));
+    if(!tables.length){
+      alert('Tidak ditemukan tabel pada laporan yang sedang dibuka.');
+      return;
+    }
+
+    const usedNames = new Set();
+    tables.forEach((table,index)=>{
+      const section = table.closest('.section');
+      const heading = section ? (section.querySelector('h2,h3')?.textContent || `Tabel ${index+1}`) : `Tabel ${index+1}`;
+      let sheetName = heading.replace(/[\\/?*[\]:]/g,' ').trim().slice(0,31) || `Tabel ${index+1}`;
+      let base = sheetName, suffix = 2;
+      while(usedNames.has(sheetName)){
+        const tail = ` ${suffix++}`;
+        sheetName = base.slice(0,31-tail.length)+tail;
+      }
+      usedNames.add(sheetName);
+
+      const ws = XLSX.utils.table_to_sheet(table);
+      ws['!cols'] = Array.from({length:(ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']).e.c+1 : 1)},(_,i)=>({wch:i===0?26:12}));
+      XLSX.utils.book_append_sheet(wb,ws,sheetName);
+    });
+
+    const bulan = Number(elBulan.value), tahun = Number(elTahun.value);
+    const array = XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    const file = new File([array],namaFileLaporan('xlsx'),{
+      type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    await bagikanAtauUnduh(file,'Excel berhasil dibuat dan diunduh. Silakan lampirkan ke WhatsApp.');
+  }catch(err){
+    if(err && err.name==='AbortError') return;
+    console.error(err);
+    alert('Gagal membuat/membagikan Excel: '+(err.message||err));
+  }
+}
+
+
 isiPilihanTanggal();
 document.getElementById('btnMuat').addEventListener('click',muatLaporan);
 document.getElementById('btnGambar').addEventListener('click',jadikanGambarDanKirim);
+document.getElementById('btnPDF').addEventListener('click',jadikanPDFDanKirim);
+document.getElementById('btnExcel').addEventListener('click',jadikanExcelDanKirim);
 elBulan.addEventListener('change',muatLaporan);
 elTahun.addEventListener('change',muatLaporan);
 muatLaporan();
