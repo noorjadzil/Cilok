@@ -55,7 +55,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
 // Menggunakan database Firebase yang sama dengan aplikasi Produk Mas Fahmi.
 const firebaseConfig = {
@@ -564,24 +564,37 @@ function judulPanelAktif(){
   })[panel.id] || 'Laporan Produk Mas Fahmi';
 }
 
+function unduhFileCadangan(file, pesanSukses){
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+  alert(pesanSukses);
+}
+
 async function bagikanAtauUnduh(file, pesanSukses){
-  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-    await navigator.share({
-      files:[file],
-      title:judulPanelAktif(),
-      text:`${judulPanelAktif()} - ${NAMA_BULAN[Number(elBulan.value)-1]} ${elTahun.value}`
-    });
-  }else{
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),3000);
-    alert(pesanSukses);
+  // Coba menu berbagi perangkat terlebih dahulu. Jika Chrome menolak izin,
+  // batalkan berbagi, atau tidak mendukung file sharing, unduh file sebagai cadangan.
+  try{
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({
+        files:[file],
+        title:judulPanelAktif(),
+        text:`${judulPanelAktif()} - ${NAMA_BULAN[Number(elBulan.value)-1]} ${elTahun.value}`
+      });
+      return;
+    }
+  }catch(err){
+    if(err && err.name === 'AbortError') return;
+    console.warn('Berbagi file tidak diizinkan browser; beralih ke unduhan:',err);
   }
+
+  unduhFileCadangan(file,pesanSukses);
 }
 
 async function jadikanPDFDanKirim(){
@@ -616,6 +629,19 @@ async function jadikanPDFDanKirim(){
     cell.style.position='static'; cell.style.whiteSpace='normal';
     cell.style.padding='6px 5px'; cell.style.fontSize='9px';
   });
+
+  // Untuk Laporan Bulanan, mulai Maqshof Akhwat pada halaman PDF baru.
+  // Maqshof Ikhwan tetap berada di halaman sebelumnya (dapat berlanjut
+  // ke halaman berikutnya bila tabelnya memang lebih panjang dari satu halaman).
+  if(activePanel.id === 'panelLaporan'){
+    const blokMaqshof = clone.querySelectorAll('.maqshof-block');
+    if(blokMaqshof.length >= 2){
+      blokMaqshof[1].style.breakBefore = 'page';
+      blokMaqshof[1].style.pageBreakBefore = 'always';
+      blokMaqshof[1].style.marginTop = '0';
+    }
+  }
+
   area.appendChild(clone);
   document.body.appendChild(area);
 
@@ -625,6 +651,7 @@ async function jadikanPDFDanKirim(){
       filename:namaFileLaporan('pdf'),
       image:{type:'jpeg',quality:0.96},
       html2canvas:{scale:2,useCORS:true,backgroundColor:'#f1f5f9'},
+      pagebreak:{mode:['css','legacy']},
       jsPDF:{unit:'mm',format:'a3',orientation:'landscape'}
     }).from(area).outputPdf('blob');
     const file = new File([blob],namaFileLaporan('pdf'),{type:'application/pdf'});
@@ -638,52 +665,236 @@ async function jadikanPDFDanKirim(){
   }
 }
 
+function angkaDariCell(cell){
+  const raw = String(cell?.textContent || '').trim();
+  if(!raw || raw === '-') return 0;
+  const n = Number(raw.replace(/\./g,'').replace(/,/g,'.'));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function ambilBarisTabel(tabel){
+  if(!tabel) return [];
+  return Array.from(tabel.querySelectorAll('tbody tr')).map(tr=>{
+    const cells = Array.from(tr.children);
+    if(cells.length < 2 || cells[0].colSpan > 1) return null;
+    return {
+      nama: String(cells[0].textContent || '').trim(),
+      angka: cells.slice(1).map(angkaDariCell)
+    };
+  }).filter(x=>x && x.nama);
+}
+
+function formatJudulSheet(ws, judul, kolomAkhir){
+  ws.mergeCells(1,1,1,kolomAkhir);
+  const title = ws.getCell(1,1);
+  title.value = judul;
+  title.font = {name:'Arial',size:16,bold:true,color:{argb:'FFFFFFFF'}};
+  title.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF1E3A8A'}};
+  title.alignment = {vertical:'middle',horizontal:'center'};
+  ws.getRow(1).height = 30;
+
+  ws.mergeCells(2,1,2,kolomAkhir);
+  const sub = ws.getCell(2,1);
+  sub.value = `${NAMA_BULAN[Number(elBulan.value)-1]} ${elTahun.value} | Data Laporan Produk Mas Fahmi`;
+  sub.font = {name:'Arial',size:10,italic:true,color:{argb:'FF475569'}};
+  sub.alignment = {horizontal:'center'};
+  ws.getRow(2).height = 22;
+}
+
+function formatHeaderExcel(row){
+  row.height = 32;
+  row.eachCell(cell=>{
+    cell.font = {name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};
+    cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FF2563EB'}};
+    cell.alignment = {horizontal:'center',vertical:'middle',wrapText:true};
+    cell.border = {
+      top:{style:'thin',color:{argb:'FFCBD5E1'}},
+      left:{style:'thin',color:{argb:'FFCBD5E1'}},
+      bottom:{style:'thin',color:{argb:'FFCBD5E1'}},
+      right:{style:'thin',color:{argb:'FFCBD5E1'}}
+    };
+  });
+}
+
+function formatIsiExcel(ws, mulai, akhir, kolomAkhir){
+  for(let r=mulai;r<=akhir;r++){
+    const row=ws.getRow(r);
+    row.height=21;
+    for(let c=1;c<=kolomAkhir;c++){
+      const cell=row.getCell(c);
+      cell.font={name:'Arial',size:10,color:{argb:'FF172554'}};
+      cell.alignment={vertical:'middle',horizontal:c===1?'left':'center'};
+      cell.border={
+        bottom:{style:'hair',color:{argb:'FFE2E8F0'}},
+        right:{style:'hair',color:{argb:'FFE2E8F0'}}
+      };
+      if(r%2===0) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF8FAFC'}};
+    }
+  }
+}
+
 async function jadikanExcelDanKirim(){
-  const activePanel = panelAktifUntukEkspor();
-  if(!activePanel.children.length){
-    alert('Muat laporan terlebih dahulu.');
+  const panel = document.getElementById('panelLaporan');
+  const maqshofBlocks = Array.from(panel.querySelectorAll('.maqshof-block'));
+
+  if(!panel || !panel.children.length || maqshofBlocks.length < 2){
+    alert('Muat Laporan Bulanan terlebih dahulu agar data Ikhwan dan Akhwat tersedia.');
     return;
   }
-  if(!window.XLSX){
-    alert('Fitur Excel belum termuat. Periksa koneksi internet lalu coba lagi.');
+  if(!window.ExcelJS){
+    alert('Pustaka Excel belum termuat. Periksa koneksi internet lalu coba lagi.');
     return;
   }
 
   try{
-    const wb = XLSX.utils.book_new();
-    const tables = Array.from(activePanel.querySelectorAll('table'));
-    if(!tables.length){
-      alert('Tidak ditemukan tabel pada laporan yang sedang dibuka.');
-      return;
-    }
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Laporan Produk Mas Fahmi';
+    workbook.subject = `Data laporan ${NAMA_BULAN[Number(elBulan.value)-1]} ${elTahun.value}`;
+    workbook.title = 'Data Excel Produk Mas Fahmi';
+    workbook.company = 'Produk Mas Fahmi';
+    workbook.created = new Date();
 
-    const usedNames = new Set();
-    tables.forEach((table,index)=>{
-      const section = table.closest('.section');
-      const heading = section ? (section.querySelector('h2,h3')?.textContent || `Tabel ${index+1}`) : `Tabel ${index+1}`;
-      let sheetName = heading.replace(/[\\/?*[\]:]/g,' ').trim().slice(0,31) || `Tabel ${index+1}`;
-      let base = sheetName, suffix = 2;
-      while(usedNames.has(sheetName)){
-        const tail = ` ${suffix++}`;
-        sheetName = base.slice(0,31-tail.length)+tail;
+    const hari = new Date(Number(elTahun.value),Number(elBulan.value),0).getDate();
+    const namaSheet = ['Maqshof Ikhwan','Maqshof Akhwat'];
+    const hasilPerTempat = [];
+
+    maqshofBlocks.slice(0,2).forEach((block,index)=>{
+      const tables = Array.from(block.querySelectorAll('table'));
+      if(tables.length < 2) throw new Error(`Tabel Masuk/Retur ${namaSheet[index]} tidak lengkap.`);
+
+      const masukRows = ambilBarisTabel(tables[0]);
+      const returRows = ambilBarisTabel(tables[1]);
+      const returMap = new Map(returRows.map(x=>[x.nama.toLowerCase(),x.angka]));
+      const produk = masukRows.map(x=>({
+        nama:x.nama,
+        masuk:x.angka.slice(0,hari),
+        retur:(returMap.get(x.nama.toLowerCase()) || Array(hari).fill(0)).slice(0,hari)
+      }));
+
+      const ws = workbook.addWorksheet(namaSheet[index],{
+        views:[{state:'frozen',ySplit:4,xSplit:1,showGridLines:false}]
+      });
+      const totalKolom = 1 + hari + 1 + hari + 2;
+      formatJudulSheet(ws,namaSheet[index],totalKolom);
+
+      const headers = ['Nama Produk'];
+      for(let d=1;d<=hari;d++) headers.push(`Masuk ${d}`);
+      headers.push('Total Masuk');
+      for(let d=1;d<=hari;d++) headers.push(`Retur ${d}`);
+      headers.push('Total Retur','Total Terjual');
+      ws.addRow([]);
+      ws.addRow([]);
+      ws.addRow(headers);
+      formatHeaderExcel(ws.getRow(4));
+
+      const kolTotalMasuk = 2 + hari;
+      const kolAwalRetur = kolTotalMasuk + 1;
+      const kolTotalRetur = kolAwalRetur + hari;
+      const kolTerjual = kolTotalRetur + 1;
+
+      produk.forEach((item,i)=>{
+        const rowNo=5+i;
+        const values=[item.nama,...item.masuk,null,...item.retur,null,null];
+        const row=ws.addRow(values);
+        // Gunakan rentang kolom harian yang tepat untuk rumus total.
+        const colMasukAkhir = ws.getColumn(1+hari).letter;
+        const colReturAwal = ws.getColumn(kolAwalRetur).letter;
+        const colReturAkhir = ws.getColumn(kolTotalRetur-1).letter;
+        const colTotalMasuk = ws.getColumn(kolTotalMasuk).letter;
+        const colTotalRetur = ws.getColumn(kolTotalRetur).letter;
+        const colTerjual = ws.getColumn(kolTerjual).letter;
+        row.getCell(kolTotalMasuk).value={formula:`SUM(B${rowNo}:${colMasukAkhir}${rowNo})`};
+        row.getCell(kolTotalRetur).value={formula:`SUM(${colReturAwal}${rowNo}:${colReturAkhir}${rowNo})`};
+        row.getCell(kolTerjual).value={formula:`${colTotalMasuk}${rowNo}-${colTotalRetur}${rowNo}`};
+      });
+
+      const firstData=5, lastData=4+produk.length, totalRow=lastData+1;
+      if(produk.length){
+        formatIsiExcel(ws,firstData,lastData,totalKolom);
+        ws.autoFilter={from:{row:4,column:1},to:{row:4+produk.length,column:totalKolom}};
+        ws.getRow(totalRow).getCell(1).value='TOTAL KESELURUHAN';
+        for(let c=2;c<=totalKolom;c++){
+          const letter=ws.getColumn(c).letter;
+          ws.getRow(totalRow).getCell(c).value={formula:`SUM(${letter}${firstData}:${letter}${lastData})`};
+        }
+        ws.getRow(totalRow).eachCell(cell=>{
+          cell.font={name:'Arial',size:10,bold:true,color:{argb:'FF1E3A8A'}};
+          cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFDBEAFE'}};
+          cell.border={top:{style:'medium',color:{argb:'FF2563EB'}}};
+        });
+      }else{
+        ws.getCell(5,1).value='Tidak ada data pada bulan ini.';
       }
-      usedNames.add(sheetName);
 
-      const ws = XLSX.utils.table_to_sheet(table);
-      ws['!cols'] = Array.from({length:(ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']).e.c+1 : 1)},(_,i)=>({wch:i===0?26:12}));
-      XLSX.utils.book_append_sheet(wb,ws,sheetName);
+      ws.getColumn(1).width=25;
+      for(let c=2;c<=totalKolom;c++) ws.getColumn(c).width=11;
+      ws.getColumn(kolTotalMasuk).width=14;
+      ws.getColumn(kolTotalRetur).width=14;
+      ws.getColumn(kolTerjual).width=15;
+      hasilPerTempat.push({nama:namaSheet[index],produk});
     });
 
-    const bulan = Number(elBulan.value), tahun = Number(elTahun.value);
-    const array = XLSX.write(wb,{bookType:'xlsx',type:'array'});
-    const file = new File([array],namaFileLaporan('xlsx'),{
+    // Sheet ketiga berisi rekap gabungan Ikhwan + Akhwat dengan rumus
+    // yang mengambil nilai dari dua sheet sumber, bukan angka statis.
+    const totalWs=workbook.addWorksheet('Total',{
+      views:[{state:'frozen',ySplit:4,showGridLines:false}]
+    });
+    formatJudulSheet(totalWs,'TOTAL GABUNGAN MAQSHOF',4);
+    totalWs.addRow([]);
+    totalWs.addRow([]);
+    totalWs.addRow(['Nama Produk','Total Masuk','Total Retur','Total Terjual']);
+    formatHeaderExcel(totalWs.getRow(4));
+
+    const semuaNama = Array.from(new Set(hasilPerTempat.flatMap(x=>x.produk.map(p=>p.nama))))
+      .sort((a,b)=>a.localeCompare(b,'id'));
+    semuaNama.forEach((nama,i)=>{
+      const r=5+i;
+      totalWs.addRow([
+        nama,
+        {formula:`SUMIF('Maqshof Ikhwan'!$A$5:$A$1000,A${r},'Maqshof Ikhwan'!$${totalWs.getColumn(2).letter}$5:$${totalWs.getColumn(2).letter}$1000)`},
+        {formula:`SUMIF('Maqshof Akhwat'!$A$5:$A$1000,A${r},'Maqshof Akhwat'!$${totalWs.getColumn(3).letter}$5:$${totalWs.getColumn(3).letter}$1000)`},
+        {formula:`B${r}+C${r}`}
+      ]);
+      // Rumus total menggunakan kolom total pada masing-masing sheet sumber.
+      const colMasuk = String.fromCharCode(64 + (1 + hari + 1));
+      const colRetur = String.fromCharCode(64 + (1 + hari + 1 + hari + 1));
+      totalWs.getCell(r,2).value={formula:`SUMIF('Maqshof Ikhwan'!$A$5:$A$1000,A${r},'Maqshof Ikhwan'!$${colMasuk}$5:$${colMasuk}$1000)+SUMIF('Maqshof Akhwat'!$A$5:$A$1000,A${r},'Maqshof Akhwat'!$${colMasuk}$5:$${colMasuk}$1000)`};
+      totalWs.getCell(r,3).value={formula:`SUMIF('Maqshof Ikhwan'!$A$5:$A$1000,A${r},'Maqshof Ikhwan'!$${colRetur}$5:$${colRetur}$1000)+SUMIF('Maqshof Akhwat'!$A$5:$A$1000,A${r},'Maqshof Akhwat'!$${colRetur}$5:$${colRetur}$1000)`};
+      totalWs.getCell(r,4).value={formula:`B${r}-C${r}`};
+    });
+
+    const totalFirst=5, totalLast=4+semuaNama.length, totalRow=totalLast+1;
+    if(semuaNama.length){
+      formatIsiExcel(totalWs,totalFirst,totalLast,4);
+      totalWs.autoFilter={from:{row:4,column:1},to:{row:totalLast,column:4}};
+      totalWs.getCell(totalRow,1).value='TOTAL KESELURUHAN';
+      for(let c=2;c<=4;c++){
+        const letter=totalWs.getColumn(c).letter;
+        totalWs.getCell(totalRow,c).value={formula:`SUM(${letter}${totalFirst}:${letter}${totalLast})`};
+      }
+      totalWs.getRow(totalRow).eachCell(cell=>{
+        cell.font={name:'Arial',size:10,bold:true,color:{argb:'FF1E3A8A'}};
+        cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFDBEAFE'}};
+        cell.border={top:{style:'medium',color:{argb:'FF2563EB'}}};
+      });
+    }else{
+      totalWs.getCell(5,1).value='Tidak ada data pada bulan ini.';
+    }
+    totalWs.getColumn(1).width=28;
+    totalWs.getColumn(2).width=18;
+    totalWs.getColumn(3).width=18;
+    totalWs.getColumn(4).width=18;
+
+    const buffer=await workbook.xlsx.writeBuffer();
+    const bulan=Number(elBulan.value), tahun=Number(elTahun.value);
+    const file=new File([buffer],`Data-Excel-Produk-Mas-Fahmi-${tahun}-${String(bulan).padStart(2,'0')}.xlsx`,{
       type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     });
-    await bagikanAtauUnduh(file,'Excel berhasil dibuat dan diunduh. Silakan lampirkan ke WhatsApp.');
+    await bagikanAtauUnduh(file,'Data Excel berhasil dibuat dan diunduh. Silakan lampirkan ke WhatsApp.');
   }catch(err){
     if(err && err.name==='AbortError') return;
     console.error(err);
-    alert('Gagal membuat/membagikan Excel: '+(err.message||err));
+    alert('Gagal membuat/membagikan Data Excel: '+(err.message||err));
   }
 }
 
