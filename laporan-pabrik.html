@@ -1670,6 +1670,16 @@ async function kirimGambarRekapBulanan(){
 
 // =================== MENU HAPUS ===================
 function toggleModeHapus(){
+  // Password diminta setiap kali pengguna akan membuka Menu Hapus.
+  if(!modeHapusAktif){
+    const password = prompt("Masukkan password untuk membuka Menu Hapus:");
+    if(password === null) return; // Pengguna membatalkan
+    if(password !== "noor123"){
+      alert("Password salah. Menu Hapus tidak dapat dibuka.");
+      return;
+    }
+  }
+
   modeHapusAktif = !modeHapusAktif;
 
   const toolbar = document.getElementById("deleteToolbar");
